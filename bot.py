@@ -84,7 +84,7 @@ def classify_with_gemini(text: str, image_bytes: bytes | None) -> dict:
         contents.append(f"Сообщение пользователя: {text}")
 
     resp = gemini_client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         contents=contents,
     )
     raw = (resp.text or "").strip()
