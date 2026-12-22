@@ -1,13 +1,17 @@
+import asyncio
 import json
 import os
 import re
+import threading
 import uuid
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 import requests
 from google import genai
 from google.genai import types
 from supabase import create_client
 from telegram import Update
-from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
+from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 TG_TOKEN = os.environ["TG_TOKEN"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
@@ -35,6 +39,22 @@ SYSTEM_PROMPT = """
 - ideas: мысли, рецепты, заметки.
 """
 
+
+class PingHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format, *args):
+        return
+
+
+def run_health_server():
+    port = int(os.environ.get("PORT", 10000))
+    HTTPServer(("0.0.0.0", port), PingHandler).serve_forever()
+
+
 def fetch_tmdb_poster(title: str) -> tuple[str, str, str]:
     try:
         r = requests.get(
@@ -54,6 +74,7 @@ def fetch_tmdb_poster(title: str) -> tuple[str, str, str]:
     except Exception:
         pass
     return "", "", ""
+
 
 def classify_with_gemini(text: str, image_bytes: bytes | None) -> dict:
     contents = [SYSTEM_PROMPT]
@@ -80,6 +101,7 @@ def classify_with_gemini(text: str, image_bytes: bytes | None) -> dict:
             "is_movie_or_series": False,
         }
 
+
 def upload_screenshot(image_bytes: bytes) -> str:
     path = f"{uuid.uuid4()}.jpg"
     sb.storage.from_("screenshots").upload(
@@ -89,6 +111,7 @@ def upload_screenshot(image_bytes: bytes) -> str:
     )
     return sb.storage.from_("screenshots").get_public_url(path)
 
+
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Кидай сюда текст, ссылку или скрин — я сам разложу по вкладкам на сайте:\n"
@@ -97,6 +120,7 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "• Вишлист / Подарки (сохраню ссылку или сделаю поиск на Temu)\n"
         "• Идеи и мысли"
     )
+
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = update.message
@@ -151,11 +175,16 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     }
     await msg.reply_text(f"Добавил в «{labels[category]}»: {title}")
 
+
 def main():
+    threading.Thread(target=run_health_server, daemon=True).start()
+    asyncio.set_event_loop(asyncio.new_event_loop())
+
     app = Application.builder().token(TG_TOKEN).build()
     app.add_handler(CommandHandler("start", start_cmd))
     app.add_handler(MessageHandler((filters.TEXT | filters.PHOTO) & ~filters.COMMAND, handle_message))
     app.run_polling()
+
 
 if __name__ == "__main__":
     main()
