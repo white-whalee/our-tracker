@@ -60,4 +60,231 @@
 
     .poster-box {
       position: relative; width: 100%; background: #0c1018;
-      display: flex; align-items: center; justify-content: center;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .poster-box.media { aspect-ratio: 2 / 3; max-height: 390px; }
+    .poster-box.shop { aspect-ratio: 4 / 3; }
+    .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge {
+      position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: rgba(11, 14, 20, 0.82); border: 1px solid var(--border);
+    }
+    .badge.watching { background: rgba(245, 158, 11, 0.92); color: #111; border: none; }
+
+    .body { padding: 14px 15px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .meta { font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+    .desc {
+      margin: 0; font-size: 13.5px; line-height: 1.48; color: #cbd5e1;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .progress-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,0.04); font-size: 12.5px;
+    }
+    .progress-actions { display: flex; gap: 5px; }
+    .progress-actions button { padding: 3px 8px; font-size: 12px; border-radius: 8px; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+    .actions button, .actions a {
+      font-size: 12.5px; padding: 7px 10px; border-radius: 10px; text-decoration: none;
+      border: 1px solid var(--border); background: #0f1522; color: var(--text);
+    }
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+
+    dialog {
+      max-width: 620px; width: calc(100% - 28px); border: 1px solid var(--border);
+      border-radius: 20px; background: #121826; color: var(--text); padding: 20px;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+    .modal-top { display: flex; gap: 16px; margin-bottom: 14px; }
+    .modal-top img { width: 130px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; }
+    @media (max-width: 560px) { .modal-top { flex-direction: column; } .modal-top img { width: 100%; max-height: 320px; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Наш Уголок</h1>
+      <div class="controls">
+        <input id="search" placeholder="Поиск..." />
+        <select id="statusFilter">
+          <option value="all">Все</option>
+          <option value="watching">Смотрим сейчас</option>
+          <option value="active">В планах</option>
+          <option value="done">Готово</option>
+        </select>
+        <button id="refreshBtn" class="primary">Обновить</button>
+      </div>
+    </header>
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-cat="movies">Кино / Сериалы / Аниме</button>
+      <button class="tab" data-cat="places">Куда сходить / Досуг</button>
+      <button class="tab" data-cat="wishlist">Вишлист / Подарки</button>
+      <button class="tab" data-cat="ideas">Идеи и мысли</button>
+    </div>
+
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>Тут пока пусто — закинь что-нибудь через бота в ТГ.</div>
+  </div>
+
+  <dialog id="modal">
+    <div class="modal-top">
+      <img id="mImg" hidden />
+      <div>
+        <h2 id="mTitle" style="margin:0 0 8px;"></h2>
+        <div id="mMeta" class="meta"></div>
+      </div>
+    </div>
+    <p id="mOverview" style="line-height:1.55; color:#dce4f0; white-space:pre-line;"></p>
+    <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+      <button id="mClose" class="primary">Закрыть</button>
+    </div>
+  </dialog>
+
+  <script>
+    const SUPABASE_URL = "https://kbpdgzjlbzehjfvulftz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_palfZZlbCWjRhLVXKG6CuA_yQMqe-rd";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let items = [];
+    let currentCat = "movies";
+
+    const typeLabel = (t) => t === "anime" ? "Аниме" : t === "tv" ? "Сериал" : t === "movie" ? "Фильм" : "";
+
+    async function loadItems() {
+      const { data, error } = await sb.from("items").select("*").order("id", { ascending: false });
+      if (error) { console.error(error); return; }
+      items = data || [];
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById("search").value.trim().toLowerCase();
+      const status = document.getElementById("statusFilter").value;
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+
+      const filtered = items.filter((it) => {
+        if (it.category !== currentCat) return false;
+        if (status === "watching" && !it.is_watching) return false;
+        if (status === "active" && it.is_done) return false;
+        if (status === "done" && !it.is_done) return false;
+        if (q) {
+          const hay = `${it.title || ""} ${it.notes || ""} ${it.overview || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      grid.innerHTML = "";
+      empty.hidden = filtered.length > 0;
+
+      for (const it of filtered) {
+        const card = document.createElement("article");
+        card.className = `card ${it.is_done ? "done" : ""}`;
+
+        const isMedia = it.category === "movies";
+        const metaParts = [
+          it.year || "",
+          it.rating ? `★ ${it.rating}` : "",
+          it.runtime_info || "",
+          it.added_by ? `от: ${it.added_by}` : "",
+        ].filter(Boolean);
+
+        const textBlock = it.overview || it.notes || "";
+        const showProgress = isMedia && (it.media_type === "tv" || it.media_type === "anime" || /трилог|часть|сезон/i.test(`${it.title} ${it.notes}`));
+
+        const temuUrl = it.external_url || (it.search_query ? `https://www.temu.com/search_result.html?search_key=${encodeURIComponent(it.search_query)}` : "");
+
+        card.innerHTML = `
+          ${it.image_url ? `
+            <div class="poster-box ${isMedia ? "media" : "shop"}">
+              <img src="${it.image_url}" alt="${escapeHtml(it.title)}" loading="lazy" />
+              ${it.is_watching ? `<span class="badge watching">Смотрим сейчас</span>` : (typeLabel(it.media_type) ? `<span class="badge">${typeLabel(it.media_type)}</span>` : "")}
+            </div>
+          ` : ""}
+          <div class="body">
+            <h3 class="title">${escapeHtml(it.title)}</h3>
+            <div class="meta">${escapeHtml(metaParts.join(" · "))}</div>
+            ${textBlock ? `<p class="desc">${escapeHtml(textBlock)}</p>` : ""}
+            ${showProgress ? `
+              <div class="progress-bar">
+                <span>Прогресс: <b>${escapeHtml(it.progress_text || "не начато")}</b></span>
+                <div class="progress-actions">
+                  <button data-act="ep" data-id="${it.id}">+1 сер.</button>
+                  <button data-act="sea" data-id="${it.id}">+1 с.</button>
+                </div>
+              </div>
+            ` : ""}
+            <div class="actions">
+              ${isMedia ? `<button data-act="watch" data-id="${it.id}" class="${it.is_watching ? "watching-active" : ""}">${it.is_watching ? "Смотрим" : "Смотрим сейчас"}</button>` : ""}
+              ${(it.overview || (it.notes && it.notes.length > 90)) ? `<button data-act="open" data-id="${it.id}">Подробнее</button>` : ""}
+              ${it.category === "wishlist" && temuUrl ? `<a href="${temuUrl}" target="_blank" rel="noopener">Открыть</a>` : ""}
+              <button data-act="done" data-id="${it.id}">${it.is_done ? "Вернуть" : "Готово"}</button>
+              <button data-act="del" data-id="${it.id}">Удалить</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    document.getElementById("grid").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const id = Number(btn.dataset.id);
+      const act = btn.dataset.act;
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+
+      if (act === "open") {
+        document.getElementById("mTitle").textContent = it.title;
+        document.getElementById("mMeta").textContent = [typeLabel(it.media_type), it.year, it.rating && `★ ${it.rating}`, it.runtime_info].filter(Boolean).join(" · ");
+        document.getElementById("mOverview").textContent = [it.overview, it.notes && `Заметка: ${it.notes}`].filter(Boolean).join("\n\n");
+        const img = document.getElementById("mImg");
+        if (it.image_url) { img.src = it.image_url; img.hidden = false; } else { img.hidden = true; }
+        document.getElementById("modal").showModal();
+      } else if (act === "watch") {
+        await sb.from("items").update({ is_watching: !it.is_watching }).eq("id", id);
+        loadItems();
+      } else if (act === "ep" || act === "sea") {
+        const cur = it.progress_text || "С1 Э0";
+        const m = cur.match(/С(\d+)\s*Э(\d+)/i);
+        let s = m ? Number(m[1]) : 1;
+        let ep = m ? Number(m[2]) : 0;
+        if (act === "ep") ep += 1;
+        if (act === "sea") { s += 1; ep = 0; }
+        await sb.from("items").update({ progress_text: `С${s} Э${ep}`, is_watching: true }).eq("id", id);
+        loadItems();
+      } else if (act === "done") {
+        await sb.from("items").update({ is_done: !it.is_done, is_watching: false }).eq("id", id);
+        loadItems();
+      } else if (act === "del") {
+        await sb.from("items").delete().eq("id", id);
+        loadItems();
+      }
+    });
+
+    document.getElementById("mClose").addEventListener("click", () => document.getElementById("modal").close());
+    document.getElementById("refreshBtn").addEventListener("click", loadItems);
+    document.getElementById("search").addEventListener("input", render);
+    document.getElementById("statusFilter").addEventListener("change", render);
+    document.getElementById("tabs").addEventListener("click", (e) => {
+      const tab = e.target.closest(".tab");
+      if (!tab) return;
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      tab.classList.add("active");
+      currentCat = tab.dataset.cat;
+      render();
+    });
+
+    loadItems();
+  </script>
+</body>
+</html>
