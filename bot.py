@@ -3,334 +3,273 @@ import json
 import os
 import re
 import threading
-import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import urlparse, parse_qs
 
-import requests
+import httpx
 from google import genai
-from google.genai import types
-from supabase import create_client
+from supabase import create_client, Client
 from telegram import Update
-from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
-
-TG_TOKEN = os.environ["TG_TOKEN"]
-GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
-TMDB_API_KEY = os.environ["TMDB_API_KEY"]
-SUPABASE_URL = os.environ["SUPABASE_URL"]
-SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
-
-gemini_client = genai.Client(api_key=GEMINI_API_KEY)
-sb = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
-
-SHOP_DOMAINS = (
-    "temu.com",
-    "wildberries.ru",
-    "wb.ru",
-    "ozon.ru",
-    "aliexpress.",
+from telegram.ext import (
+    Application,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
 )
 
-SYSTEM_PROMPT = """
-Ты сортировщик личного трекера пары. Проанализируй сообщение и верни ТОЛЬКО валидный JSON без markdown-обёртки:
-{
-  "category": "movies" | "places" | "wishlist" | "ideas",
-  "media_type": "movie" | "tv" | "anime" | "",
-  "title": "короткое название",
-  "notes": "краткая заметка, цена, трилогия или важные детали",
-  "search_query": "короткий запрос для поиска товара на Temu (если wishlist)",
-  "is_movie_or_series": true или false,
-  "is_watching": true или false
-}
-Правила:
-- movies: фильмы, сериалы, аниме.
-- media_type: если аниме — "anime", если сериал — "tv", если фильм — "movie", иначе "".
-- places: места, кафе, прогулки, идеи досуга.
-- wishlist: товары, одежда, подарки, ссылки и скрины с Temu/WB/Ozon/AliExpress.
-- ideas: мысли, рецепты, заметки.
-- НЕ включай длинные URL в JSON.
-"""
+# --- Конфиг ---
+TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
+GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
+TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "")
+PORT = int(os.environ.get("PORT", "10000"))
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 
 
-class PingHandler(BaseHTTPRequestHandler):
+# --- HTTP health-check для Render ---
+class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.end_headers()
-        self.wfile.write(b"OK")
+        self.wfile.write(b"ok")
 
     def log_message(self, format, *args):
         return
 
 
-def run_health_server():
-    port = int(os.environ.get("PORT", 10000))
-    HTTPServer(("0.0.0.0", port), PingHandler).serve_forever()
+def start_health_server():
+    server = HTTPServer(("0.0.0.0", PORT), HealthHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
-def extract_url_and_temu_image(text: str) -> tuple[str, str]:
-    match = re.search(r"https?://\S+", text)
-    if not match:
-        return "", ""
+# --- Профили пользователей ---
+def get_profile(telegram_id: int) -> str | None:
+    res = (
+        supabase.table("user_profiles")
+        .select("display_name")
+        .eq("telegram_id", telegram_id)
+        .limit(1)
+        .execute()
+    )
+    if res.data:
+        return res.data[0].get("display_name")
+    return None
 
-    found_url = match.group(0).rstrip(".,);]")
-    image_url = ""
+
+def set_profile(telegram_id: int, display_name: str) -> str:
+    clean = re.sub(r"\s+", " ", display_name).strip()[:40]
+    supabase.table("user_profiles").upsert(
+        {"telegram_id": telegram_id, "display_name": clean}
+    ).execute()
+    return clean
+
+
+# --- TMDB ---
+async def fetch_tmdb_media(query: str, prefer_tv: bool = False) -> dict:
+    if not TMDB_API_KEY:
+        return {}
+    endpoints = ["tv", "movie"] if prefer_tv else ["movie", "tv"]
+    async with httpx.AsyncClient(timeout=12) as client:
+        for media_type in endpoints:
+            r = await client.get(
+                f"https://api.themoviedb.org/3/search/{media_type}",
+                params={"api_key": TMDB_API_KEY, "query": query, "language": "ru-RU"},
+            )
+            if r.status_code != 200:
+                continue
+            results = r.json().get("results") or []
+            if not results:
+                continue
+            top = results[0]
+            item_id = top["id"]
+            det = await client.get(
+                f"https://api.themoviedb.org/3/{media_type}/{item_id}",
+                params={"api_key": TMDB_API_KEY, "language": "ru-RU"},
+            )
+            details = det.json() if det.status_code == 200 else top
+
+            poster = details.get("poster_path") or top.get("poster_path")
+            image_url = f"https://image.tmdb.org/t/p/w500{poster}" if poster else None
+            date_str = details.get("release_date") or details.get("first_air_date") or ""
+            year = int(date_str[:4]) if re.match(r"^\d{4}", date_str) else None
+            rating = round(float(details.get("vote_average") or 0), 1) or None
+
+            runtime_info = None
+            seasons_count = None
+            episodes_count = None
+            if media_type == "movie":
+                mins = details.get("runtime")
+                if mins:
+                    h, m = divmod(int(mins), 60)
+                    runtime_info = f"{h} ч {m} мин" if h else f"{m} мин"
+            else:
+                seasons_count = details.get("number_of_seasons")
+                episodes_count = details.get("number_of_episodes")
+                ep_run = details.get("episode_run_time") or []
+                if ep_run:
+                    runtime_info = f"~{ep_run[0]} мин/сер."
+                elif seasons_count:
+                    runtime_info = f"{seasons_count} сез."
+
+            genres = [g.get("name", "").lower() for g in (details.get("genres") or [])]
+            origin = details.get("origin_country") or []
+            is_anime = "анимация" in genres or "animation" in genres and ("JP" in origin or "anime" in query.lower())
+
+            return {
+                "title": details.get("title") or details.get("name") or query,
+                "media_type": "anime" if is_anime else media_type,
+                "year": year,
+                "rating": rating,
+                "overview": details.get("overview") or None,
+                "image_url": image_url,
+                "runtime_info": runtime_info,
+                "seasons_count": seasons_count,
+                "episodes_count": episodes_count,
+            }
+    return {}
+
+
+# --- Извлечение ссылки/запроса Temu ---
+def extract_temu_data(text: str) -> tuple[str | None, str | None]:
+    urls = re.findall(r"https?://\S+", text)
+    temu_url = next((u for u in urls if "temu." in u.lower()), None)
+    search_query = None
+    if temu_url:
+        parsed = urlparse(temu_url)
+        qs = parse_qs(parsed.query)
+        if "search_key" in qs and qs["search_key"]:
+            search_query = qs["search_key"][0]
+    return temu_url, search_query
+
+
+# --- Классификация через Gemini ---
+async def classify_message(text: str) -> dict:
+    prompt = (
+        "Распознай заметку пользователя для трекера пары. Верни строго JSON без markdown:\n"
+        '{"category":"movies|places|wishlist|ideas",'
+        '"title":"...",'
+        '"query":"очищенное название для поиска фильма/сериала/товара",'
+        '"prefer_tv":false,'
+        '"notes":"краткая заметка"}\n'
+        f"Текст: {text}"
+    )
+    resp = gemini_client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+    )
+    raw = (resp.text or "").strip()
+    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.S).strip()
     try:
-        qs = parse_qs(urlparse(found_url).query)
-        raw_img = unquote((qs.get("top_gallery_url") or [""])[0])
-        if raw_img.startswith("https://img.kwcdn.com/"):
-            image_url = raw_img
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            return data
     except Exception:
         pass
-
-    return found_url, image_url
-
-
-def format_runtime(minutes: int | None) -> str:
-    if not minutes or minutes <= 0:
-        return ""
-    hours, mins = divmod(int(minutes), 60)
-    if hours and mins:
-        return f"{hours} ч {mins} мин"
-    if hours:
-        return f"{hours} ч"
-    return f"{mins} мин"
+    return {"category": "ideas", "title": text[:80], "query": text, "prefer_tv": False, "notes": text}
 
 
-def fetch_tmdb_details(title: str, preferred_type: str = "") -> dict:
-    empty = {
-        "poster": "",
-        "year": "",
-        "rating": "",
-        "overview": "",
-        "runtime_info": "",
-        "seasons_count": None,
-        "episodes_count": None,
-        "episode_runtime": "",
-        "resolved_type": preferred_type or "movie",
-    }
-    try:
-        r = requests.get(
-            "https://api.themoviedb.org/3/search/multi",
-            params={"api_key": TMDB_API_KEY, "query": title, "language": "ru-RU"},
-            timeout=10,
+# --- Команды ---
+async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    existing = get_profile(user.id)
+    if existing:
+        await update.message.reply_text(
+            f"С возвращением, {existing}! Кидай фильмы, сериалы, места, вишлист или идеи.\n"
+            "Сменить имя: /name НовоеИмя"
         )
-        results = r.json().get("results") or []
-        chosen = None
-        for item in results:
-            mtype = item.get("media_type")
-            if mtype in ("movie", "tv"):
-                if preferred_type == "tv" and mtype != "tv":
-                    continue
-                if preferred_type == "movie" and mtype != "movie":
-                    continue
-                chosen = item
-                break
-        if not chosen:
-            for item in results:
-                if item.get("media_type") in ("movie", "tv"):
-                    chosen = item
-                    break
-        if not chosen:
-            return empty
-
-        mtype = chosen.get("media_type")
-        media_id = chosen.get("id")
-        detail = requests.get(
-            f"https://api.themoviedb.org/3/{mtype}/{media_id}",
-            params={"api_key": TMDB_API_KEY, "language": "ru-RU"},
-            timeout=10,
-        ).json()
-
-        poster_path = detail.get("poster_path") or chosen.get("poster_path") or ""
-        poster = f"https://image.tmdb.org/t/p/w500{poster_path}" if poster_path else ""
-        date_str = detail.get("release_date") or detail.get("first_air_date") or ""
-        year = date_str[:4]
-        vote = detail.get("vote_average") or chosen.get("vote_average")
-        rating = f"{vote:.1f}" if isinstance(vote, (int, float)) and vote > 0 else ""
-        overview = (detail.get("overview") or chosen.get("overview") or "").strip()
-
-        runtime_info = ""
-        seasons_count = None
-        episodes_count = None
-        episode_runtime = ""
-
-        if mtype == "movie":
-            runtime_info = format_runtime(detail.get("runtime"))
-        else:
-            seasons_count = detail.get("number_of_seasons")
-            episodes_count = detail.get("number_of_episodes")
-            ep_times = detail.get("episode_run_time") or []
-            avg_ep = ep_times[0] if ep_times else None
-            episode_runtime = format_runtime(avg_ep)
-            parts = []
-            if seasons_count:
-                parts.append(f"{seasons_count} с.")
-            if episodes_count:
-                parts.append(f"{episodes_count} сер.")
-            if episode_runtime:
-                parts.append(f"~{episode_runtime}/сер.")
-            runtime_info = " · ".join(parts)
-
-        resolved_type = "anime" if preferred_type == "anime" else mtype
-        return {
-            "poster": poster,
-            "year": year,
-            "rating": rating,
-            "overview": overview,
-            "runtime_info": runtime_info,
-            "seasons_count": seasons_count,
-            "episodes_count": episodes_count,
-            "episode_runtime": episode_runtime,
-            "resolved_type": resolved_type,
-        }
-    except Exception:
-        return empty
-
-
-def classify_with_gemini(text: str, image_bytes: bytes | None, found_url: str) -> dict:
-    clean_text = text
-    if found_url:
-        decoded_slug = unquote(urlparse(found_url).path).replace("-", " ").replace("/", " ")
-        clean_text = re.sub(r"https?://\S+", f" [ССЫЛКА: {urlparse(found_url).netloc} {decoded_slug[:180]}] ", text)
-
-    contents = [SYSTEM_PROMPT]
-    if image_bytes:
-        contents.append(types.Part.from_bytes(data=image_bytes, mime_type="image/jpeg"))
-    if clean_text.strip():
-        contents.append(f"Сообщение пользователя: {clean_text.strip()}")
-
-    is_shop_link = any(d in found_url.lower() for d in SHOP_DOMAINS) if found_url else False
-
-    try:
-        resp = gemini_client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=contents,
-        )
-        raw = (resp.text or "").strip()
-        raw = re.sub(r"^```json\s*|\s*```$", "", raw, flags=re.IGNORECASE).strip()
-        parsed = json.loads(raw)
-    except Exception:
-        parsed = {
-            "category": "wishlist" if is_shop_link else "ideas",
-            "media_type": "",
-            "title": (clean_text or "Новый товар" if is_shop_link else "Скриншот")[:100],
-            "notes": "",
-            "search_query": "",
-            "is_movie_or_series": False,
-            "is_watching": False,
-        }
-
-    if is_shop_link:
-        parsed["category"] = "wishlist"
-        parsed["is_movie_or_series"] = False
-
-    return parsed
-
-
-def upload_screenshot(image_bytes: bytes) -> str:
-    path = f"{uuid.uuid4()}.jpg"
-    sb.storage.from_("screenshots").upload(
-        path,
-        image_bytes,
-        file_options={"content-type": "image/jpeg"},
-    )
-    return sb.storage.from_("screenshots").get_public_url(path)
-
-
-async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        return
+    context.user_data["awaiting_name"] = True
     await update.message.reply_text(
-        "Кидай сюда текст, ссылку или скрин — я сам разложу по вкладкам на сайте:\n"
-        "• Кино / Сериалы / Аниме (подтяну постер, описание, хронометраж и сезоны)\n"
-        "• Куда сходить / Досуг\n"
-        "• Вишлист / Подарки\n"
-        "• Идеи и мысли"
+        "Привет! Как тебя подписывать в трекере и оценках? Напиши имя одним сообщением."
     )
 
 
-async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    msg = update.message
-    if not msg:
+async def cmd_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    arg_name = " ".join(context.args).strip()
+    if not arg_name:
+        context.user_data["awaiting_name"] = True
+        await update.message.reply_text("Напиши новое имя сообщением.")
+        return
+    saved = set_profile(user.id, arg_name)
+    context.user_data["awaiting_name"] = False
+    await update.message.reply_text(f"Готово, теперь в трекере ты: {saved}")
+
+
+async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user = update.effective_user
+    text = (update.message.text or "").strip()
+    if not text:
         return
 
-    text = msg.caption or msg.text or ""
-    found_url, temu_img_url = extract_url_and_temu_image(text)
+    if context.user_data.get("awaiting_name"):
+        saved = set_profile(user.id, text)
+        context.user_data["awaiting_name"] = False
+        await update.message.reply_text(f"Отлично, запомнил имя: {saved}")
+        return
 
-    image_bytes = None
-    image_url = temu_img_url
+    display_name = get_profile(user.id)
+    if not display_name:
+        context.user_data["awaiting_name"] = True
+        context.user_data["pending_text"] = text
+        await update.message.reply_text(
+            "Сначала задай своё имя — напиши его одним сообщением, и я сразу сохраню твою заметку."
+        )
+        return
 
-    if msg.photo:
-        tg_file = await msg.photo[-1].get_file()
-        image_bytes = bytes(await tg_file.download_as_bytearray())
-        image_url = upload_screenshot(image_bytes)
+    await _save_item_from_text(update, text, display_name)
 
-    parsed = classify_with_gemini(text, image_bytes, found_url)
-    category = parsed.get("category", "ideas")
-    if category not in ("movies", "places", "wishlist", "ideas"):
-        category = "ideas"
 
-    title = (parsed.get("title") or text or "Без названия")[:140]
-    notes = (parsed.get("notes") or "")[:600]
-    search_query = (parsed.get("search_query") or title).strip()
-    is_watching = bool(parsed.get("is_watching"))
-    preferred_type = (parsed.get("media_type") or "").strip()
+async def _save_item_from_text(update: Update, text: str, display_name: str):
+    temu_url, temu_query = extract_temu_data(text)
+    parsed = await classify_message(text)
+    category = parsed.get("category") if parsed.get("category") in {"movies", "places", "wishlist", "ideas"} else "ideas"
+    title = (parsed.get("title") or temu_query or text)[:120]
+    query = (parsed.get("query") or title).strip()
+    prefer_tv = bool(parsed.get("prefer_tv")) or bool(re.search(r"\b(сериал|аниме|сезон|серии)\b", text, re.I))
+    notes = parsed.get("notes") or (None if category == "movies" else text)
 
-    year, rating, overview, runtime_info, episode_runtime = "", "", "", "", ""
-    seasons_count, episodes_count = None, None
-    media_type = preferred_type
-
-    if category == "movies" or parsed.get("is_movie_or_series"):
-        info = fetch_tmdb_details(title, preferred_type=preferred_type)
-        if info["poster"]:
-            image_url = info["poster"]
-        year = info["year"]
-        rating = info["rating"]
-        overview = info["overview"]
-        runtime_info = info["runtime_info"]
-        seasons_count = info["seasons_count"]
-        episodes_count = info["episodes_count"]
-        episode_runtime = info["episode_runtime"]
-        media_type = info["resolved_type"]
-
-    user_name = msg.from_user.first_name if msg.from_user else "partner"
-
-    sb.table("items").insert({
+    payload = {
         "category": category,
-        "media_type": media_type,
         "title": title,
         "notes": notes,
-        "overview": overview,
-        "runtime_info": runtime_info,
-        "seasons_count": seasons_count,
-        "episodes_count": episodes_count,
-        "episode_runtime": episode_runtime,
-        "image_url": image_url,
-        "external_url": found_url,
-        "search_query": search_query,
-        "rating": rating,
-        "year": year,
-        "added_by": user_name,
-        "is_watching": is_watching,
-        "progress_text": "",
+        "added_by": display_name,
+        "external_url": temu_url,
+        "search_query": temu_query or (query if category == "wishlist" else None),
         "is_done": False,
-    }).execute()
-
-    labels = {
-        "movies": "Кино / Сериалы / Аниме",
-        "places": "Куда сходить / Досуг",
-        "wishlist": "Вишлист / Подарки",
-        "ideas": "Идеи и мысли",
+        "is_watching": False,
+        "reviews": {},
     }
-    await msg.reply_text(f"Добавил в «{labels[category]}»: {title}")
+
+    if category == "movies":
+        tmdb = await fetch_tmdb_media(query, prefer_tv=prefer_tv)
+        if tmdb:
+            payload.update(tmdb)
+
+    res = supabase.table("items").insert(payload).execute()
+    if res.data:
+        saved_title = res.data[0].get("title") or title
+        await update.message.reply_text(f"Добавил в «{category}»: {saved_title} (от: {display_name})")
+    else:
+        await update.message.reply_text("Не удалось сохранить запись в базу.")
 
 
 def main():
-    threading.Thread(target=run_health_server, daemon=True).start()
-    asyncio.set_event_loop(asyncio.new_event_loop())
+    start_health_server()
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
 
-    app = Application.builder().token(TG_TOKEN).build()
-    app.add_handler(CommandHandler("start", start_cmd))
-    app.add_handler(MessageHandler((filters.TEXT | filters.PHOTO) & ~filters.COMMAND, handle_message))
-    app.run_polling()
+    app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
+    app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("name", cmd_name))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+
+    app.run_polling(drop_pending_updates=True)
 
 
 if __name__ == "__main__":
