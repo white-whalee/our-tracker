@@ -14,6 +14,7 @@
       --text: #eef2f7;
       --muted: #93a1b5;
       --accent: #4f7cff;
+      --done: #22c55e;
       --warn: #f59e0b;
     }
     * { box-sizing: border-box; }
@@ -34,25 +35,30 @@
     }
     h1 { margin: 0; font-size: 19px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    input, select, button {
+    input, select, button, textarea {
       background: #0f1522; color: var(--text); border: 1px solid var(--border);
-      border-radius: 9px; padding: 7px 10px; font-size: 13px; outline: none;
+      border-radius: 9px; padding: 7px 10px; font-size: 13px; outline: none; font-family: inherit;
     }
     button { cursor: pointer; transition: 0.14s ease; }
     button:hover { background: #1d2940; }
     button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
     button.watching-active { background: rgba(245, 158, 11, 0.2); border-color: var(--warn); color: #fcd34d; }
+    button.done-active { background: rgba(34, 197, 94, 0.18); border-color: var(--done); color: #86efac; }
 
     .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 16px; }
     .tab { padding: 7px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
     .tab.active { background: var(--accent); color: #fff; border-color: transparent; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
     .card {
       display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
-      background: var(--card); border: 1px solid var(--border);
+      background: var(--card); border: 1.5px solid var(--border); transition: 0.16s ease;
     }
-    .card.done { opacity: 0.6; }
+    .card.done {
+      opacity: 0.68;
+      border-color: var(--done);
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.28), 0 8px 22px rgba(34, 197, 94, 0.12);
+    }
 
     .poster-box { position: relative; width: 100%; background: #0c1018; overflow: hidden; }
     .poster-box.media { aspect-ratio: 2 / 3; max-height: 270px; }
@@ -63,20 +69,16 @@
       font-size: 11px; font-weight: 600; background: rgba(11, 14, 20, 0.85); border: 1px solid var(--border);
     }
     .badge.watching { background: rgba(245, 158, 11, 0.95); color: #111; border: none; }
+    .badge.done-b { background: rgba(34, 197, 94, 0.92); color: #052e16; border: none; }
 
     .body { padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
     .title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25; }
     .meta { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+    .our-ratings { font-size: 11.5px; color: #fde68a; display: flex; flex-wrap: wrap; gap: 6px; }
     .desc {
       margin: 0; font-size: 12px; line-height: 1.38; color: #cbd5e1;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .progress-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 4px;
-      padding: 5px 7px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 11px;
-    }
-    .progress-actions { display: flex; gap: 4px; }
-    .progress-actions button { padding: 2px 6px; font-size: 11px; border-radius: 6px; }
 
     .actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 4px; }
     .actions button, .actions a {
@@ -86,16 +88,33 @@
     .empty { text-align: center; padding: 48px 16px; color: var(--muted); }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.74);
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.76);
       display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
-      max-width: 580px; width: 100%; max-height: 88vh; overflow: auto;
+      max-width: 600px; width: 100%; max-height: 88vh; overflow: auto;
       border: 1px solid var(--border); border-radius: 16px; background: #121826; padding: 18px;
     }
     .modal-top { display: flex; gap: 14px; margin-bottom: 12px; }
     .modal-top img { width: 110px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex-shrink: 0; }
+
+    .ep-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ep-btn { min-width: 38px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; text-align: center; }
+    .ep-btn.watched { background: rgba(34, 197, 94, 0.22); border-color: var(--done); color: #bbf7d0; }
+    .ep-btn.current { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+
+    .review-card {
+      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+    }
+    .stars { display: inline-flex; gap: 4px; margin: 6px 0; }
+    .star-btn { padding: 2px 6px; font-size: 17px; background: transparent; border: none; color: #475569; }
+    .star-btn.on { color: #fbbf24; }
+    textarea { width: 100%; min-height: 62px; resize: vertical; }
+    .add-reviewer { display: flex; gap: 8px; margin-top: 10px; }
+    .add-reviewer input { flex: 1; }
+
     @media (max-width: 520px) {
       .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
       .modal-top { flex-direction: column; }
@@ -130,6 +149,7 @@
     <div class="empty" id="empty" hidden>Тут пока пусто — закинь что-нибудь через бота в ТГ.</div>
   </div>
 
+  <!-- Модалка «Подробнее» -->
   <div class="modal-backdrop" id="modalBackdrop">
     <div class="modal-box">
       <div class="modal-top">
@@ -141,7 +161,43 @@
       </div>
       <p id="mOverview" style="line-height:1.5; color:#dce4f0; white-space:pre-line; font-size:13.5px;"></p>
       <div style="display:flex; justify-content:flex-end; margin-top:12px;">
-        <button id="mClose" class="primary">Закрыть</button>
+        <button type="button" id="mClose" class="primary">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка «Сезоны и серии» -->
+  <div class="modal-backdrop" id="epBackdrop">
+    <div class="modal-box">
+      <h2 id="epTitle" style="margin:0 0 6px; font-size:17px;"></h2>
+      <div class="meta" id="epSub" style="margin-bottom:10px;"></div>
+      <div class="controls" style="margin-bottom:10px;">
+        <label style="font-size:12.5px; color:var(--muted);">Сезон:</label>
+        <select id="epSeason"></select>
+        <label style="font-size:12.5px; color:var(--muted);">Серий в сезоне:</label>
+        <input id="epCountInput" type="number" min="1" max="200" style="width:72px;" />
+      </div>
+      <div class="ep-row" id="epGrid"></div>
+      <div style="display:flex; justify-content:space-between; margin-top:14px; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="epReset">Сбросить</button>
+        <button type="button" id="epClose" class="primary">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка «Оценки и комментарии» -->
+  <div class="modal-backdrop" id="revBackdrop">
+    <div class="modal-box">
+      <h2 id="revTitle" style="margin:0 0 4px; font-size:17px;"></h2>
+      <div class="meta" style="margin-bottom:10px;">Оценки и комменты подтягиваются из профилей бота (или можно добавить имя вручную)</div>
+      <div id="revList"></div>
+      <div class="add-reviewer">
+        <input id="newReviewerName" placeholder="Добавить своё имя (если ещё не задано в боте)..." />
+        <button type="button" id="addReviewerBtn">Добавить</button>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+        <button type="button" id="revClose">Закрыть</button>
+        <button type="button" id="revSave" class="primary">Сохранить</button>
       </div>
     </div>
   </div>
@@ -152,7 +208,11 @@
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     let items = [];
+    let profiles = [];
     let currentCat = "movies";
+    let activeItem = null;
+    let draftReviews = {};
+    let extraAuthors = [];
 
     const typeLabel = (t) => t === "anime" ? "Аниме" : t === "tv" ? "Сериал" : t === "movie" ? "Фильм" : "";
 
@@ -160,11 +220,40 @@
       return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
+    function parseProgress(text) {
+      const m = String(text || "").match(/С(\d+)\s*Э(\d+)/i);
+      return m ? { s: Number(m[1]), ep: Number(m[2]) } : { s: 1, ep: 0 };
+    }
+
+    async function loadProfiles() {
+      const { data, error } = await sb.from("user_profiles").select("telegram_id, display_name").order("telegram_id");
+      if (!error && Array.isArray(data)) profiles = data;
+    }
+
     async function loadItems() {
+      await loadProfiles();
       const { data, error } = await sb.from("items").select("*").order("id", { ascending: false });
       if (error) { console.error(error); alert("Ошибка загрузки: " + error.message); return; }
       items = data || [];
       render();
+    }
+
+    function getAuthorsForItem(it) {
+      const map = new Map();
+      for (const p of profiles) {
+        const key = `tg_${p.telegram_id}`;
+        map.set(key, p.display_name);
+      }
+      const revs = it?.reviews || {};
+      for (const [key, val] of Object.entries(revs)) {
+        if (!map.has(key)) {
+          map.set(key, val?.name || key);
+        }
+      }
+      for (const extra of extraAuthors) {
+        if (!map.has(extra.key)) map.set(extra.key, extra.name);
+      }
+      return Array.from(map.entries()).map(([key, label]) => ({ key, label }));
     }
 
     function render() {
@@ -195,40 +284,44 @@
         const isMedia = it.category === "movies";
         const metaParts = [
           it.year || "",
-          it.rating ? `★ ${it.rating}` : "",
+          it.rating ? `TMDB ${it.rating}` : "",
           it.runtime_info || "",
-          it.added_by ? `от: ${it.added_by}` : "",
+          it.progress_text ? `📍 ${it.progress_text}` : "",
         ].filter(Boolean);
 
+        const revs = it.reviews || {};
+        const revBadges = Object.entries(revs)
+          .filter(([, v]) => v?.rating)
+          .map(([k, v]) => `${v.name || k}: ${"★".repeat(v.rating)}`);
+
         const textBlock = it.overview || it.notes || "";
-        const showProgress = isMedia && (it.media_type === "tv" || it.media_type === "anime" || /трилог|часть|сезон/i.test(`${it.title} ${it.notes || ""}`));
         const temuUrl = it.external_url || (it.search_query ? `https://www.temu.com/search_result.html?search_key=${encodeURIComponent(it.search_query)}` : "");
+
+        const badgeHtml = it.is_done
+          ? `<span class="badge done-b">Просмотрено</span>`
+          : it.is_watching
+            ? `<span class="badge watching">Смотрим</span>`
+            : (typeLabel(it.media_type) ? `<span class="badge">${typeLabel(it.media_type)}</span>` : "");
 
         card.innerHTML = `
           ${it.image_url ? `
             <div class="poster-box ${isMedia ? "media" : "shop"}">
               <img src="${escapeHtml(it.image_url)}" alt="${escapeHtml(it.title)}" loading="lazy" />
-              ${it.is_watching ? `<span class="badge watching">Смотрим</span>` : (typeLabel(it.media_type) ? `<span class="badge">${typeLabel(it.media_type)}</span>` : "")}
+              ${badgeHtml}
             </div>
           ` : ""}
           <div class="body">
             <h3 class="title">${escapeHtml(it.title)}</h3>
             <div class="meta">${escapeHtml(metaParts.join(" · "))}</div>
+            ${revBadges.length ? `<div class="our-ratings">${escapeHtml(revBadges.join(" · "))}</div>` : ""}
             ${textBlock ? `<p class="desc">${escapeHtml(textBlock)}</p>` : ""}
-            ${showProgress ? `
-              <div class="progress-bar">
-                <span>${escapeHtml(it.progress_text || "не начато")}</span>
-                <div class="progress-actions">
-                  <button type="button" data-act="ep" data-id="${escapeHtml(it.id)}">+1 сер.</button>
-                  <button type="button" data-act="sea" data-id="${escapeHtml(it.id)}">+1 с.</button>
-                </div>
-              </div>
-            ` : ""}
             <div class="actions">
-              ${isMedia ? `<button type="button" data-act="watch" data-id="${escapeHtml(it.id)}" class="${it.is_watching ? "watching-active" : ""}">${it.is_watching ? "Смотрим" : "Смотрим"}</button>` : ""}
+              ${isMedia ? `<button type="button" data-act="watch" data-id="${escapeHtml(it.id)}" class="${it.is_watching ? "watching-active" : ""}">Смотрим</button>` : ""}
+              ${isMedia ? `<button type="button" data-act="episodes" data-id="${escapeHtml(it.id)}">Серии</button>` : ""}
+              ${isMedia ? `<button type="button" data-act="reviews" data-id="${escapeHtml(it.id)}">Оценка</button>` : ""}
               <button type="button" data-act="open" data-id="${escapeHtml(it.id)}">Подробнее</button>
               ${it.category === "wishlist" && temuUrl ? `<a href="${escapeHtml(temuUrl)}" target="_blank" rel="noopener">Открыть</a>` : ""}
-              <button type="button" data-act="done" data-id="${escapeHtml(it.id)}">${it.is_done ? "Вернуть" : "Готово"}</button>
+              <button type="button" data-act="done" data-id="${escapeHtml(it.id)}" class="${it.is_done ? "done-active" : ""}">${it.is_done ? "Готово ✓" : "Готово"}</button>
               <button type="button" data-act="del" data-id="${escapeHtml(it.id)}">Удалить</button>
             </div>
           </div>
@@ -237,14 +330,158 @@
       }
     }
 
+    // --- Окно сезонов и серий ---
+    const epBackdrop = document.getElementById("epBackdrop");
+    const epSeasonSel = document.getElementById("epSeason");
+    const epCountInput = document.getElementById("epCountInput");
+    const epGrid = document.getElementById("epGrid");
+
+    function openEpisodesModal(it) {
+      activeItem = it;
+      const cur = parseProgress(it.progress_text);
+      const maxSeasons = Math.max(it.seasons_count || 1, cur.s, 1);
+      epSeasonSel.innerHTML = "";
+      for (let i = 1; i <= maxSeasons + 2; i++) {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `Сезон ${i}`;
+        if (i === cur.s) opt.selected = true;
+        epSeasonSel.appendChild(opt);
+      }
+      const guessedEps = it.episodes_count && it.seasons_count
+        ? Math.max(1, Math.round(it.episodes_count / it.seasons_count))
+        : 12;
+      epCountInput.value = Math.max(guessedEps, cur.ep || 1);
+      document.getElementById("epTitle").textContent = it.title;
+      renderEpGrid();
+      epBackdrop.classList.add("open");
+    }
+
+    function renderEpGrid() {
+      if (!activeItem) return;
+      const selSeason = Number(epSeasonSel.value);
+      const count = Math.max(1, Math.min(200, Number(epCountInput.value) || 12));
+      const cur = parseProgress(activeItem.progress_text);
+      document.getElementById("epSub").textContent = `Сейчас отмечено: ${activeItem.progress_text || "не начато"}`;
+      epGrid.innerHTML = "";
+      for (let ep = 1; ep <= count; ep++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ep-btn";
+        b.textContent = ep;
+        if (selSeason < cur.s || (selSeason === cur.s && ep < cur.ep)) b.classList.add("watched");
+        if (selSeason === cur.s && ep === cur.ep) b.classList.add("current");
+        b.onclick = async () => {
+          const newText = `С${selSeason} Э${ep}`;
+          const { error } = await sb.from("items").update({ progress_text: newText, is_watching: true }).eq("id", activeItem.id);
+          if (error) { alert("Ошибка: " + error.message); return; }
+          activeItem.progress_text = newText;
+          renderEpGrid();
+          loadItems();
+        };
+        epGrid.appendChild(b);
+      }
+    }
+
+    epSeasonSel.addEventListener("change", renderEpGrid);
+    epCountInput.addEventListener("input", renderEpGrid);
+    document.getElementById("epReset").addEventListener("click", async () => {
+      if (!activeItem) return;
+      const { error } = await sb.from("items").update({ progress_text: "" }).eq("id", activeItem.id);
+      if (error) { alert("Ошибка: " + error.message); return; }
+      activeItem.progress_text = "";
+      renderEpGrid();
+      loadItems();
+    });
+    document.getElementById("epClose").addEventListener("click", () => epBackdrop.classList.remove("open"));
+    epBackdrop.addEventListener("click", (e) => { if (e.target === epBackdrop) epBackdrop.classList.remove("open"); });
+
+    // --- Окно оценок и комментов ---
+    const revBackdrop = document.getElementById("revBackdrop");
+    function renderReviewsList() {
+      const list = document.getElementById("revList");
+      const authors = getAuthorsForItem(activeItem);
+      list.innerHTML = "";
+
+      if (!authors.length) {
+        list.innerHTML = `<div class="meta">Пока никого нет — задайте имя в боте через /start или добавьте ниже.</div>`;
+        return;
+      }
+
+      for (const u of authors) {
+        const entry = draftReviews[u.key] || { name: u.label, rating: 0, comment: "" };
+        const box = document.createElement("div");
+        box.className = "review-card";
+        box.innerHTML = `
+          <div style="font-weight:700; font-size:13.5px;">${escapeHtml(u.label)}</div>
+          <div class="stars" data-user="${escapeHtml(u.key)}" data-label="${escapeHtml(u.label)}">
+            ${[1,2,3,4,5].map((n) => `<button type="button" class="star-btn ${entry.rating >= n ? "on" : ""}" data-n="${n}">★</button>`).join("")}
+          </div>
+          <textarea data-comment="${escapeHtml(u.key)}" data-label="${escapeHtml(u.label)}" placeholder="Короткий коммент...">${escapeHtml(entry.comment || "")}</textarea>
+        `;
+        list.appendChild(box);
+      }
+    }
+
+    function openReviewsModal(it) {
+      activeItem = it;
+      extraAuthors = [];
+      draftReviews = JSON.parse(JSON.stringify(it.reviews || {}));
+      document.getElementById("revTitle").textContent = it.title;
+      document.getElementById("newReviewerName").value = "";
+      renderReviewsList();
+      revBackdrop.classList.add("open");
+    }
+
+    document.getElementById("addReviewerBtn").addEventListener("click", () => {
+      const inp = document.getElementById("newReviewerName");
+      const name = inp.value.trim().slice(0, 40);
+      if (!name) return;
+      const slug = `web_${name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, "_")}_${Date.now().toString(36)}`;
+      extraAuthors.push({ key: slug, name });
+      draftReviews[slug] = { name, rating: 0, comment: "" };
+      inp.value = "";
+      renderReviewsList();
+    });
+
+    document.getElementById("revList").addEventListener("click", (e) => {
+      const star = e.target.closest(".star-btn");
+      if (!star) return;
+      const wrap = star.closest(".stars");
+      const key = wrap.dataset.user;
+      const label = wrap.dataset.label;
+      const n = Number(star.dataset.n);
+      draftReviews[key] = draftReviews[key] || { name: label, rating: 0, comment: "" };
+      draftReviews[key].name = label;
+      draftReviews[key].rating = n;
+      wrap.querySelectorAll(".star-btn").forEach((b) => b.classList.toggle("on", Number(b.dataset.n) <= n));
+    });
+
+    document.getElementById("revSave").addEventListener("click", async () => {
+      if (!activeItem) return;
+      document.querySelectorAll("#revList textarea[data-comment]").forEach((ta) => {
+        const key = ta.dataset.comment;
+        const label = ta.dataset.label;
+        draftReviews[key] = draftReviews[key] || { name: label, rating: 0, comment: "" };
+        draftReviews[key].name = label;
+        draftReviews[key].comment = ta.value.trim();
+      });
+      const { error } = await sb.from("items").update({ reviews: draftReviews }).eq("id", activeItem.id);
+      if (error) { alert("Не удалось сохранить оценку: " + error.message); return; }
+      revBackdrop.classList.remove("open");
+      loadItems();
+    });
+    document.getElementById("revClose").addEventListener("click", () => revBackdrop.classList.remove("open"));
+    revBackdrop.addEventListener("click", (e) => { if (e.target === revBackdrop) revBackdrop.classList.remove("open"); });
+
+    // --- Основные клики ---
     const backdrop = document.getElementById("modalBackdrop");
     document.getElementById("grid").addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-act]");
       if (!btn) return;
-      const id = btn.dataset.id;
-      const act = btn.dataset.act;
-      const it = items.find((x) => String(x.id) === String(id));
+      const it = items.find((x) => String(x.id) === String(btn.dataset.id));
       if (!it) return;
+      const act = btn.dataset.act;
 
       if (act === "open") {
         document.getElementById("mTitle").textContent = it.title || "";
@@ -255,29 +492,19 @@
         backdrop.classList.add("open");
         return;
       }
+      if (act === "episodes") { openEpisodesModal(it); return; }
+      if (act === "reviews") { openReviewsModal(it); return; }
 
       let res;
       if (act === "watch") {
         res = await sb.from("items").update({ is_watching: !it.is_watching }).eq("id", it.id);
-      } else if (act === "ep" || act === "sea") {
-        const cur = it.progress_text || "С1 Э0";
-        const m = cur.match(/С(\d+)\s*Э(\d+)/i);
-        let s = m ? Number(m[1]) : 1;
-        let ep = m ? Number(m[2]) : 0;
-        if (act === "ep") ep += 1;
-        if (act === "sea") { s += 1; ep = 0; }
-        res = await sb.from("items").update({ progress_text: `С${s} Э${ep}`, is_watching: true }).eq("id", it.id);
       } else if (act === "done") {
         res = await sb.from("items").update({ is_done: !it.is_done, is_watching: false }).eq("id", it.id);
       } else if (act === "del") {
         res = await sb.from("items").delete().eq("id", it.id);
       }
 
-      if (res?.error) {
-        console.error(res.error);
-        alert("Не удалось сохранить: " + res.error.message);
-        return;
-      }
+      if (res?.error) { console.error(res.error); alert("Ошибка: " + res.error.message); return; }
       loadItems();
     });
 
