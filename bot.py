@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs
 import httpx
 from google import genai
 from supabase import create_client, Client
-from telegram import Update
+from telegram import ReactionTypeEmoji, Update
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -19,7 +19,14 @@ from telegram.ext import (
 )
 
 # --- Конфиг ---
-TELEGRAM_BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
+TELEGRAM_BOT_TOKEN = (
+    os.environ.get("TELEGRAM_BOT_TOKEN") or os.environ.get("BOT_TOKEN") or ""
+)
+if not TELEGRAM_BOT_TOKEN:
+    raise RuntimeError(
+        "Не задан TELEGRAM_BOT_TOKEN (или BOT_TOKEN) в Environment Variables Render."
+    )
+
 SUPABASE_URL = os.environ["SUPABASE_URL"]
 SUPABASE_SERVICE_KEY = os.environ["SUPABASE_SERVICE_KEY"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
@@ -67,6 +74,21 @@ def set_profile(telegram_id: int, display_name: str) -> str:
         {"telegram_id": telegram_id, "display_name": clean}
     ).execute()
     return clean
+
+
+async def send_love_reaction(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message:
+        return
+    for emoji in ("❤", "🥰"):
+        try:
+            await context.bot.set_message_reaction(
+                chat_id=update.effective_chat.id,
+                message_id=update.message.message_id,
+                reaction=[ReactionTypeEmoji(emoji=emoji)],
+            )
+            return
+        except Exception:
+            continue
 
 
 # --- TMDB ---
@@ -118,7 +140,9 @@ async def fetch_tmdb_media(query: str, prefer_tv: bool = False) -> dict:
 
             genres = [g.get("name", "").lower() for g in (details.get("genres") or [])]
             origin = details.get("origin_country") or []
-            is_anime = "анимация" in genres or "animation" in genres and ("JP" in origin or "anime" in query.lower())
+            is_anime = "анимация" in genres or (
+                "animation" in genres and ("JP" in origin or "anime" in query.lower())
+            )
 
             return {
                 "title": details.get("title") or details.get("name") or query,
@@ -170,23 +194,43 @@ async def classify_message(text: str) -> dict:
             return data
     except Exception:
         pass
-    return {"category": "ideas", "title": text[:80], "query": text, "prefer_tv": False, "notes": text}
+    return {
+        "category": "ideas",
+        "title": text[:80],
+        "query": text,
+        "prefer_tv": False,
+        "notes": text,
+    }
 
 
 # --- Команды ---
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     existing = get_profile(user.id)
+    context.user_data["awaiting_name"] = True
     if existing:
         await update.message.reply_text(
-            f"С возвращением, {existing}! Кидай фильмы, сериалы, места, вишлист или идеи.\n"
-            "Сменить имя: /name НовоеИмя"
+            f"Привет! Сейчас в трекере ты записан как **{existing}**.\n"
+            "Напиши новое имя одним сообщением, чтобы обновить (или отправь /skip, чтобы оставить как есть).",
+            parse_mode="Markdown",
         )
         return
-    context.user_data["awaiting_name"] = True
     await update.message.reply_text(
-        "Привет! Как тебя подписывать в трекере и оценках? Напиши имя одним сообщением."
+        "Привет! Добро пожаловать в наш уголок ✨\n"
+        "Напиши своё имя одним сообщением — так тебя будут подписывать в записях и оценках."
     )
+
+
+async def cmd_skip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["awaiting_name"] = False
+    existing = get_profile(update.effective_user.id)
+    pending = context.user_data.pop("pending_text", None)
+    if existing:
+        await update.message.reply_text(f"Оставил имя: {existing}")
+        if pending:
+            await _save_item_from_text(update, pending, existing)
+    else:
+        await update.message.reply_text("Хорошо, имя можно задать позже через /name Имя.")
 
 
 async def cmd_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -198,7 +242,8 @@ async def cmd_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     saved = set_profile(user.id, arg_name)
     context.user_data["awaiting_name"] = False
-    await update.message.reply_text(f"Готово, теперь в трекере ты: {saved}")
+    await send_love_reaction(update, context)
+    await update.message.reply_text(f"Готово, теперь в трекере ты: {saved} ❤️")
 
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -210,7 +255,11 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.user_data.get("awaiting_name"):
         saved = set_profile(user.id, text)
         context.user_data["awaiting_name"] = False
-        await update.message.reply_text(f"Отлично, запомнил имя: {saved}")
+        await send_love_reaction(update, context)
+        pending = context.user_data.pop("pending_text", None)
+        await update.message.reply_text(f"Супер, теперь ты {saved} ❤️")
+        if pending:
+            await _save_item_from_text(update, pending, saved)
         return
 
     display_name = get_profile(user.id)
@@ -228,10 +277,16 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def _save_item_from_text(update: Update, text: str, display_name: str):
     temu_url, temu_query = extract_temu_data(text)
     parsed = await classify_message(text)
-    category = parsed.get("category") if parsed.get("category") in {"movies", "places", "wishlist", "ideas"} else "ideas"
+    category = (
+        parsed.get("category")
+        if parsed.get("category") in {"movies", "places", "wishlist", "ideas"}
+        else "ideas"
+    )
     title = (parsed.get("title") or temu_query or text)[:120]
     query = (parsed.get("query") or title).strip()
-    prefer_tv = bool(parsed.get("prefer_tv")) or bool(re.search(r"\b(сериал|аниме|сезон|серии)\b", text, re.I))
+    prefer_tv = bool(parsed.get("prefer_tv")) or bool(
+        re.search(r"\b(сериал|аниме|сезон|серии)\b", text, re.I)
+    )
     notes = parsed.get("notes") or (None if category == "movies" else text)
 
     payload = {
@@ -254,7 +309,9 @@ async def _save_item_from_text(update: Update, text: str, display_name: str):
     res = supabase.table("items").insert(payload).execute()
     if res.data:
         saved_title = res.data[0].get("title") or title
-        await update.message.reply_text(f"Добавил в «{category}»: {saved_title} (от: {display_name})")
+        await update.message.reply_text(
+            f"Добавил в «{category}»: {saved_title} (от: {display_name})"
+        )
     else:
         await update.message.reply_text("Не удалось сохранить запись в базу.")
 
@@ -266,6 +323,7 @@ def main():
 
     app = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("skip", cmd_skip))
     app.add_handler(CommandHandler("name", cmd_name))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
 
