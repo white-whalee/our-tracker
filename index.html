@@ -1,270 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Наш Уголок</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #0f1115;
-      --card: #171a21;
-      --card-2: #1e232c;
-      --text: #eef1f6;
-      --muted: #9aa3b2;
-      --accent: #6c8cff;
-      --ok: #2ecc71;
-      --border: #2a303d;
+      --bg: #0b0e14;
+      --panel: rgba(20, 26, 38, 0.85);
+      --card: #141b29;
+      --card-hover: #1a2336;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #eef2f7;
+      --muted: #93a1b5;
+      --accent: #4f7cff;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Inter, system-ui, -apple-system, sans-serif;
-      background: var(--bg);
       color: var(--text);
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(79, 124, 255, 0.22), transparent 60%),
+        radial-gradient(700px 380px at 85% 0%, rgba(168, 85, 247, 0.14), transparent 60%),
+        var(--bg);
+      min-height: 100vh;
     }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 18px 64px; }
     header {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      backdrop-filter: blur(10px);
-      background: rgba(15, 17, 21, 0.88);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 18px;
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+      padding: 16px 20px; border-radius: 18px; background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
     }
-    .wrap { max-width: 1080px; margin: 0 auto; }
-    .top {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, select, button {
+      background: #0f1522; color: var(--text); border: 1px solid var(--border);
+      border-radius: 11px; padding: 9px 13px; font-size: 14px; outline: none;
     }
-    h1 { margin: 0; font-size: 20px; }
-    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    button, input, select {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 14px;
-    }
-    button { cursor: pointer; transition: 0.15s; }
-    button:hover { border-color: var(--accent); }
-    button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-top: 12px;
-      overflow-x: auto;
-      padding-bottom: 4px;
-    }
-    main { padding: 20px 18px 60px; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 14px;
-    }
+    button { cursor: pointer; transition: 0.15s ease; }
+    button:hover { background: #1c273d; border-color: rgba(255,255,255,0.2); }
+    button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+    button.watching-active { background: rgba(245, 158, 11, 0.18); border-color: var(--warn); color: #fcd34d; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 22px; }
+    .tab { padding: 10px 15px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); font-weight: 500; }
+    .tab.active { background: var(--accent); color: #fff; border-color: transparent; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 18px; }
     .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
+      display: flex; flex-direction: column; border-radius: 18px; overflow: hidden;
+      background: var(--card); border: 1px solid var(--border); transition: transform 0.16s ease, border-color 0.16s ease;
     }
-    .card.done { opacity: 0.58; }
-    .card img {
-      width: 100%;
-      height: 190px;
-      object-fit: cover;
-      background: var(--card-2);
-    }
-    .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-    .title { font-weight: 600; font-size: 16px; line-height: 1.3; }
-    .meta { color: var(--muted); font-size: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-    .notes { color: var(--muted); font-size: 13px; line-height: 1.4; white-space: pre-wrap; }
-    .actions {
-      display: flex;
-      gap: 8px;
-      margin-top: auto;
-      padding-top: 8px;
-      flex-wrap: wrap;
-    }
-    .btn-link {
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 13px;
-    }
-    .btn-done.done { background: rgba(46, 204, 113, 0.18); border-color: var(--ok); color: #8ef0b5; }
-    .empty { color: var(--muted); text-align: center; padding: 48px 16px; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="wrap">
-      <div class="top">
-        <h1>Наш Уголок</h1>
-        <div class="controls">
-          <input id="search" placeholder="Поиск..." />
-          <select id="doneFilter">
-            <option value="all">Все</option>
-            <option value="active">Активные</option>
-            <option value="done">Выполненные</option>
-          </select>
-          <button id="refreshBtn">Обновить</button>
-        </div>
-      </div>
-      <div class="tabs" id="tabs">
-        <button class="active" data-cat="movies">Кино / Сериалы / Аниме</button>
-        <button data-cat="places">Куда сходить / Досуг</button>
-        <button data-cat="wishlist">Вишлист / Подарки</button>
-        <button data-cat="ideas">Идеи и мысли</button>
-      </div>
-    </div>
-  </header>
+    .card:hover { transform: translateY(-3px); border-color: rgba(79, 124, 255, 0.45); }
+    .card.done { opacity: 0.65; }
 
-  <main>
-    <div class="wrap">
-      <div class="grid" id="grid"></div>
-      <div class="empty" id="empty" style="display:none;">Тут пока пусто — закинь что-нибудь через бота в ТГ.</div>
-    </div>
-  </main>
-
-  <script>
-    const CONFIG = {
-      SUPABASE_URL: "https://kbpdgzjlbzehjfvulftz.supabase.co",
-      SUPABASE_ANON_KEY: "sb_publishable_palfZZlbCWjRhLVXKG6CuA_yQMqe-rd"
-    };
-
-    const db = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
-    let currentCat = "movies";
-    let items = [];
-
-    const grid = document.getElementById("grid");
-    const empty = document.getElementById("empty");
-    const searchEl = document.getElementById("search");
-    const doneFilterEl = document.getElementById("doneFilter");
-
-    document.querySelectorAll("#tabs button").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentCat = btn.dataset.cat;
-        render();
-      });
-    });
-
-    searchEl.addEventListener("input", render);
-    doneFilterEl.addEventListener("change", render);
-    document.getElementById("refreshBtn").addEventListener("click", loadItems);
-
-    async function loadItems() {
-      const { data, error } = await db
-        .from("items")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        empty.style.display = "block";
-        empty.textContent = "Ошибка загрузки: " + error.message;
-        return;
-      }
-      items = data || [];
-      render();
-    }
-
-    function escapeHtml(s = "") {
-      return s.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-    }
-
-    function temuButton(item) {
-      if (item.category !== "wishlist") return "";
-      if (item.external_url) {
-        return `<a class="btn-link" href="${escapeHtml(item.external_url)}" target="_blank" rel="noopener">Открыть товар</a>`;
-      }
-      const query = encodeURIComponent(item.search_query || item.title || "");
-      if (!query) return "";
-      return `<a class="btn-link" href="https://www.temu.com/search_result.html?search_key=${query}" target="_blank" rel="noopener">Найти на Temu</a>`;
-    }
-
-    function render() {
-      const q = searchEl.value.trim().toLowerCase();
-      const mode = doneFilterEl.value;
-
-      const filtered = items.filter(it => {
-        if (it.category !== currentCat) return false;
-        if (mode === "active" && it.is_done) return false;
-        if (mode === "done" && !it.is_done) return false;
-        if (q) {
-          const hay = `${it.title} ${it.notes} ${it.search_query}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      grid.innerHTML = "";
-      if (!filtered.length) {
-        empty.style.display = "block";
-        empty.textContent = "Тут пока пусто — закинь что-нибудь через бота в ТГ.";
-        return;
-      }
-      empty.style.display = "none";
-
-      for (const it of filtered) {
-        const card = document.createElement("div");
-        card.className = "card" + (it.is_done ? " done" : "");
-        const imgHtml = it.image_url ? `<img src="${escapeHtml(it.image_url)}" alt="${escapeHtml(it.title)}" loading="lazy" />` : "";
-        const metaParts = [
-          it.year ? it.year : "",
-          it.rating ? `★ ${it.rating}` : "",
-          it.added_by ? `от: ${it.added_by}` : ""
-        ].filter(Boolean);
-
-        card.innerHTML = `
-          ${imgHtml}
-          <div class="body">
-            <div class="title">${escapeHtml(it.title)}</div>
-            ${metaParts.length ? `<div class="meta">${metaParts.map(escapeHtml).join(" · ")}</div>` : ""}
-            ${it.notes ? `<div class="notes">${escapeHtml(it.notes)}</div>` : ""}
-            <div class="actions">
-              <button class="btn-done ${it.is_done ? "done" : ""}" data-id="${it.id}" data-done="${!it.is_done}">
-                ${it.is_done ? "✓ Выполнено" : "Отметить готово"}
-              </button>
-              ${temuButton(it)}
-              <button class="btn-del" data-id="${it.id}">Удалить</button>
-            </div>
-          </div>
-        `;
-        grid.appendChild(card);
-      }
-
-      grid.querySelectorAll(".btn-done").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const id = btn.dataset.id;
-          const nextDone = btn.dataset.done === "true";
-          await db.from("items").update({ is_done: nextDone }).eq("id", id);
-          loadItems();
-        });
-      });
-
-      grid.querySelectorAll(".btn-del").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const id = btn.dataset.id;
-          await db.from("items").delete().eq("id", id);
-          loadItems();
-        });
-      });
-    }
-
-    loadItems();
-  </script>
-</body>
-</html>
+    .poster-box {
+      position: relative; width: 100%; background: #0c1018;
+      display: flex; align-items: center; justify-content: center;
