@@ -542,11 +542,12 @@
         if (mine) card.style.setProperty("--mine-color", mineColor);
 
         const isMedia = it.category === "movies";
+        const hasEpisodes = isMedia && (it.media_type === "tv" || it.media_type === "anime");
         const metaParts = [
           it.year || "",
           it.rating ? `TMDB ${it.rating}` : "",
           it.runtime_info || "",
-          it.progress_text ? `📍 ${it.progress_text}` : "",
+          hasEpisodes && it.progress_text ? `📍 ${it.progress_text}` : "",
         ].filter(Boolean);
 
         const revs = it.reviews || {};
@@ -583,7 +584,7 @@
             ${textBlock ? `<p class="desc">${escapeHtml(textBlock)}</p>` : ""}
             <div class="actions">
               ${isMedia ? `<button type="button" data-act="watch" data-id="${escapeHtml(it.id)}" class="${it.is_watching ? "watching-active" : ""}">Смотрим</button>` : ""}
-              ${isMedia ? `<button type="button" data-act="episodes" data-id="${escapeHtml(it.id)}">Серии</button>` : ""}
+              ${hasEpisodes ? `<button type="button" data-act="episodes" data-id="${escapeHtml(it.id)}">Серии</button>` : ""}
               ${isMedia ? `<button type="button" data-act="reviews" data-id="${escapeHtml(it.id)}">Оценка</button>` : ""}
               <button type="button" data-act="open" data-id="${escapeHtml(it.id)}">Подробнее</button>
               ${it.category === "wishlist" && temuUrl ? `<a href="${escapeHtml(temuUrl)}" target="_blank" rel="noopener">Открыть</a>` : ""}
@@ -651,6 +652,7 @@
     const epGrid = document.getElementById("epGrid");
 
     function openEpisodesModal(it) {
+      if (it.media_type === "movie") return;
       activeItem = it;
       const cur = parseProgress(it.progress_text);
       const maxSeasons = Math.max(it.seasons_count || 1, cur.s, 1);
