@@ -1,22 +1,54 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Наш Уголок</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    :root {
+    :root,
+    :root[data-theme="dark"] {
       --bg: #1d0510;
-      --panel: rgba(34, 9, 19, 0.72);
-      --card: rgba(26, 8, 17, 0.78);
-      --border: rgba(255, 182, 203, 0.2);
+      --panel: rgba(34, 9, 19, 0.76);
+      --card: rgba(26, 8, 17, 0.82);
+      --input-bg: rgba(18, 4, 11, 0.78);
+      --modal-bg: rgba(30, 8, 18, 0.96);
+      --border: rgba(255, 182, 203, 0.22);
       --text: #fff5f8;
       --muted: #e6b8c8;
       --accent: #ff5d8f;
       --done: #22c55e;
       --warn: #f59e0b;
+      --backdrop-veil: rgba(12, 2, 7, 0.78);
+      --bg-grad-start: #4b0d38;
+      --bg-grad-mid: #7d1128;
+      --bg-grad-end: #3b050c;
+      --heart-fill: rgba(255, 110, 145, 0.55);
+      --heart-stroke: rgba(255, 210, 222, 0.85);
+      --spark-rgb: 255, 225, 235;
     }
+
+    :root[data-theme="light"] {
+      --bg: #fff5f8;
+      --panel: rgba(255, 255, 255, 0.84);
+      --card: rgba(255, 250, 252, 0.9);
+      --input-bg: rgba(255, 240, 245, 0.95);
+      --modal-bg: rgba(255, 252, 253, 0.98);
+      --border: rgba(125, 17, 40, 0.16);
+      --text: #2a0916;
+      --muted: #7a495c;
+      --accent: #e11d48;
+      --done: #16a34a;
+      --warn: #d97706;
+      --backdrop-veil: rgba(42, 9, 22, 0.45);
+      --bg-grad-start: #ffe4ec;
+      --bg-grad-mid: #ffd6e3;
+      --bg-grad-end: #fff1f5;
+      --heart-fill: rgba(225, 29, 72, 0.22);
+      --heart-stroke: rgba(190, 18, 60, 0.45);
+      --spark-rgb: 190, 24, 93;
+    }
+
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -26,6 +58,7 @@
       min-height: 100vh;
       position: relative;
       overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
     }
     #global-love-bg {
       position: fixed;
@@ -42,9 +75,8 @@
       margin: 0 auto;
       padding: 18px 14px 56px;
     }
-    body.locked .wrap {
-      display: none;
-    }
+    body.locked .wrap { display: none; }
+
     header {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
       padding: 12px 16px; border-radius: 16px;
@@ -53,27 +85,47 @@
     }
     .brand-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     h1 { margin: 0; font-size: 19px; }
-    .auth-chip {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 5px 10px; border-radius: 999px; font-size: 12.5px;
-      background: rgba(255, 93, 143, 0.16); border: 1px solid rgba(255, 182, 203, 0.32);
-      color: #ffe3ec;
-    }
-    .auth-dot {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: var(--accent); box-shadow: 0 0 8px var(--accent);
-    }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     input, select, button, textarea {
-      background: rgba(18, 4, 11, 0.72); color: var(--text); border: 1px solid var(--border);
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
       border-radius: 9px; padding: 7px 10px; font-size: 13px; outline: none; font-family: inherit;
     }
     button { cursor: pointer; transition: 0.14s ease; }
-    button:hover { background: rgba(255, 93, 143, 0.22); }
+    button:hover { background: rgba(255, 93, 143, 0.2); }
     button.primary { background: linear-gradient(135deg, #ff5d8f, #ff85a1); border-color: transparent; color: #260410; font-weight: 700; }
-    button.ghost { background: rgba(255, 255, 255, 0.06); }
-    button.watching-active { background: rgba(245, 158, 11, 0.22); border-color: var(--warn); color: #fcd34d; }
-    button.done-active { background: rgba(34, 197, 94, 0.2); border-color: var(--done); color: #86efac; }
+    button.ghost { background: rgba(255, 93, 143, 0.1); }
+    button.watching-active { background: rgba(245, 158, 11, 0.22); border-color: var(--warn); color: var(--warn); }
+    button.done-active { background: rgba(34, 197, 94, 0.2); border-color: var(--done); color: var(--done); }
+
+    /* Профиль и выпадающее меню */
+    .profile-menu-wrap { position: relative; }
+    .avatar-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 10px 4px 5px; border-radius: 999px;
+      background: var(--input-bg); border: 1.5px solid var(--profile-color, var(--accent));
+      color: var(--text); font-weight: 600; font-size: 13px;
+    }
+    .avatar-circle {
+      width: 30px; height: 30px; border-radius: 50%; overflow: hidden;
+      display: grid; place-items: center; font-size: 12px; font-weight: 700;
+      color: #fff; background: var(--profile-color, var(--accent)); flex-shrink: 0;
+    }
+    .avatar-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .profile-dropdown {
+      position: absolute; right: 0; top: calc(100% + 8px); min-width: 205px;
+      padding: 6px; border-radius: 14px; z-index: 80;
+      background: var(--modal-bg); border: 1px solid var(--border);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+      display: none; flex-direction: column; gap: 3px;
+    }
+    .profile-dropdown.open { display: flex; }
+    .menu-item {
+      width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 9px 12px; border-radius: 10px; font-size: 13px; color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .menu-item:hover { background: rgba(255, 93, 143, 0.16); }
+    .menu-item.danger { color: #fb7185; }
 
     .toolbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
@@ -91,24 +143,8 @@
       color: #240410; border-color: transparent; font-weight: 700;
     }
 
-    .color-bar {
-      display: none; flex-wrap: wrap; align-items: center; gap: 7px;
-      padding: 6px 11px; border-radius: 999px;
-      background: var(--panel); border: 1px solid var(--border);
-      backdrop-filter: blur(10px); font-size: 12px; color: var(--muted);
-    }
-    .color-bar.visible { display: inline-flex; }
-    .swatch {
-      width: 20px; height: 20px; padding: 0; border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-    }
-    .swatch.active {
-      transform: scale(1.2);
-      border-color: #ffffff;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
-    }
-
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .grid.compact { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 9px; }
     .card {
       display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
       background: var(--card); border: 1.5px solid var(--border); transition: 0.16s ease;
@@ -121,18 +157,18 @@
         0 10px 26px color-mix(in srgb, var(--mine-color, #ff5d8f) 24%, transparent);
     }
     .card.done {
-      opacity: 0.72;
+      opacity: 0.74;
       border-color: var(--done);
       box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.28), 0 8px 22px rgba(34, 197, 94, 0.12);
     }
 
-    .poster-box { position: relative; width: 100%; background: #14050c; overflow: hidden; }
+    .poster-box { position: relative; width: 100%; background: rgba(0, 0, 0, 0.2); overflow: hidden; }
     .poster-box.media { aspect-ratio: 2 / 3; max-height: 270px; }
     .poster-box.shop { aspect-ratio: 4 / 3; max-height: 170px; }
     .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .badge {
       position: absolute; top: 7px; left: 7px; padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 600; background: rgba(20, 4, 12, 0.85); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 600; background: var(--modal-bg); border: 1px solid var(--border);
     }
     .badge.watching { background: rgba(245, 158, 11, 0.95); color: #111; border: none; }
     .badge.done-b { background: rgba(34, 197, 94, 0.92); color: #052e16; border: none; }
@@ -140,21 +176,21 @@
     .body { padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
     .title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25; }
     .meta { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
-    .author-tag { font-size: 11px; color: #ffb3c6; display: inline-flex; align-items: center; gap: 5px; }
+    .author-tag { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .mine-pill {
       padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700;
       color: #19040c; background: var(--mine-color, #ff85a1);
     }
-    .our-ratings { font-size: 11.5px; color: #fde68a; display: flex; flex-wrap: wrap; gap: 6px; }
+    .our-ratings { font-size: 11.5px; color: var(--warn); display: flex; flex-wrap: wrap; gap: 6px; }
     .desc {
-      margin: 0; font-size: 12px; line-height: 1.38; color: #f6dbe4;
+      margin: 0; font-size: 12px; line-height: 1.38; color: var(--text); opacity: 0.9;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
 
     .actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 4px; }
     .actions button, .actions a {
       font-size: 11.5px; padding: 5px 7px; border-radius: 8px; text-decoration: none;
-      border: 1px solid var(--border); background: rgba(18, 4, 11, 0.75); color: var(--text);
+      border: 1px solid var(--border); background: var(--input-bg); color: var(--text);
     }
     .empty {
       text-align: center; padding: 48px 16px; color: var(--muted);
@@ -163,73 +199,70 @@
     }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(12, 2, 7, 0.78);
+      position: fixed; inset: 0; background: var(--backdrop-veil);
       backdrop-filter: blur(6px);
-      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
+      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 90;
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
       max-width: 600px; width: 100%; max-height: 88vh; overflow: auto;
-      border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 8, 18, 0.94); padding: 18px;
+      border: 1px solid var(--border); border-radius: 16px; background: var(--modal-bg); padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
     }
     .modal-top { display: flex; gap: 14px; margin-bottom: 12px; }
     .modal-top img { width: 110px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex-shrink: 0; }
 
+    /* Личный кабинет и настройки */
+    .lk-header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .lk-avatar { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 22px; font-weight: 700; color: #fff; flex-shrink: 0; }
+    .lk-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 9px; margin: 12px 0; }
+    .stat-box { padding: 10px 12px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--border); }
+    .stat-num { font-size: 19px; font-weight: 800; }
+    .stat-lbl { font-size: 11.5px; color: var(--muted); }
+    .setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .setting-row:last-child { border-bottom: 0; }
+    .swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); }
+    .swatch.active { transform: scale(1.2); border-color: var(--accent); box-shadow: 0 0 0 2px var(--modal-bg), 0 0 0 4px var(--accent); }
+    .theme-switch { display: inline-flex; gap: 6px; }
+    .theme-btn.active { background: linear-gradient(135deg, #ff5d8f, #ff9ebb); color: #240410; border-color: transparent; font-weight: 700; }
+
     .ep-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .ep-btn { min-width: 38px; padding: 6px 8px; border-radius: 8px; font-size: 12.5px; text-align: center; }
-    .ep-btn.watched { background: rgba(34, 197, 94, 0.22); border-color: var(--done); color: #bbf7d0; }
+    .ep-btn.watched { background: rgba(34, 197, 94, 0.22); border-color: var(--done); color: var(--done); }
     .ep-btn.current { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 
-    .review-card {
-      margin-top: 10px; padding: 10px 12px; border-radius: 12px;
-      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
-    }
+    .review-card { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--border); }
     .stars { display: inline-flex; gap: 4px; margin: 6px 0; }
-    .star-btn { padding: 2px 6px; font-size: 17px; background: transparent; border: none; color: #6b4c59; }
-    .star-btn.on { color: #fbbf24; }
+    .star-btn { padding: 2px 6px; font-size: 17px; background: transparent; border: none; color: var(--muted); opacity: 0.45; }
+    .star-btn.on { color: #fbbf24; opacity: 1; }
     textarea { width: 100%; min-height: 62px; resize: vertical; }
     .add-reviewer { display: flex; gap: 8px; margin-top: 10px; }
     .add-reviewer input { flex: 1; }
 
     /* Отдельный полноэкранный экран авторизации */
     .auth-gate {
-      position: fixed;
-      inset: 0;
-      z-index: 9000;
-      display: none;
-      place-items: center;
-      padding: 16px;
-      background: radial-gradient(circle at 50% 45%, rgba(45, 6, 18, 0.32), rgba(16, 2, 8, 0.78));
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      position: fixed; inset: 0; z-index: 9000; display: none; place-items: center; padding: 16px;
+      background: var(--backdrop-veil); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     }
     .auth-gate.open { display: grid; }
     .auth-card {
-      width: min(94vw, 430px);
-      padding: 30px 26px;
-      border-radius: 24px;
-      background: rgba(34, 9, 19, 0.84);
-      border: 1px solid rgba(255, 182, 203, 0.28);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
-      color: var(--text);
+      width: min(94vw, 430px); padding: 30px 26px; border-radius: 24px;
+      background: var(--modal-bg); border: 1px solid var(--border);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
     }
     .login-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .login-field label { font-size: 12.5px; color: var(--muted); }
-    .login-field input {
-      padding: 11px 13px;
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.08);
-      border-color: rgba(255, 180, 205, 0.32);
-    }
+    .login-field input { padding: 11px 13px; border-radius: 12px; }
     .hint-box {
       margin: 10px 0 14px; padding: 11px 13px; border-radius: 12px;
-      background: rgba(255, 93, 143, 0.14); border: 1px dashed rgba(255, 182, 203, 0.38);
-      font-size: 12.5px; line-height: 1.45; color: #ffe7ef;
+      background: rgba(255, 93, 143, 0.14); border: 1px dashed var(--accent);
+      font-size: 12.5px; line-height: 1.45;
     }
-    .error-text { color: #ff8fa3; font-size: 12.5px; min-height: 18px; margin-top: 4px; }
+    .error-text { color: #e11d48; font-size: 12.5px; min-height: 18px; margin-top: 4px; }
 
     @media (max-width: 520px) {
-      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+      .grid, .grid.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
       .modal-top { flex-direction: column; }
       .modal-top img { width: 100%; max-height: 260px; }
     }
@@ -242,10 +275,6 @@
     <header>
       <div class="brand-row">
         <h1>Наш Уголок</h1>
-        <div class="auth-chip" id="authChip" hidden>
-          <span class="auth-dot" id="authDot"></span>
-          <span id="authName"></span>
-        </div>
       </div>
       <div class="controls">
         <input id="search" placeholder="Поиск..." />
@@ -255,8 +284,20 @@
           <option value="active">В планах</option>
           <option value="done">Готово</option>
         </select>
-        <button id="logoutBtn" type="button" class="ghost">Выйти</button>
         <button id="refreshBtn" type="button" class="primary">Обновить</button>
+
+        <div class="profile-menu-wrap" id="profileMenuWrap">
+          <button type="button" class="avatar-btn" id="profileMenuBtn" aria-expanded="false">
+            <span class="avatar-circle" id="headerAvatar"></span>
+            <span id="headerName">Аккаунт</span>
+            <span style="font-size:10px; opacity:0.75;">▾</span>
+          </button>
+          <div class="profile-dropdown" id="profileDropdown" role="menu">
+            <button type="button" class="menu-item" id="openCabinetBtn" role="menuitem">👤 Личный кабинет</button>
+            <button type="button" class="menu-item" id="openSettingsBtn" role="menuitem">⚙️ Настройки</button>
+            <button type="button" class="menu-item danger" id="logoutBtn" role="menuitem">🚪 Выйти</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -267,18 +308,13 @@
         <button class="tab" data-cat="wishlist">Вишлист / Подарки</button>
         <button class="tab" data-cat="ideas">Идеи и мысли</button>
       </div>
-
-      <div class="color-bar" id="colorBar">
-        <span>Цвет моих:</span>
-        <div id="colorSwatches" style="display:flex; gap:5px; align-items:center;"></div>
-      </div>
     </div>
 
     <div class="grid" id="grid"></div>
     <div class="empty" id="empty" hidden>Тут пока пусто — закинь что-нибудь через бота в ТГ.</div>
   </div>
 
-  <!-- Отдельный экран авторизации (после приветствия, до входа контент скрыт) -->
+  <!-- Экран авторизации -->
   <section class="auth-gate" id="authGate" aria-modal="true" role="dialog" aria-labelledby="authTitle">
     <div class="auth-card">
       <div class="love-badge" style="margin-bottom:10px;">Авторизация</div>
@@ -301,12 +337,91 @@
       </div>
 
       <div class="error-text" id="loginError"></div>
-
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button type="button" id="loginSubmit" class="primary" style="width:100%; padding:11px 14px; font-size:15px;">Войти</button>
-      </div>
+      <button type="button" id="loginSubmit" class="primary" style="width:100%; padding:11px 14px; font-size:15px; margin-top:8px;">Войти</button>
     </div>
   </section>
+
+  <!-- Модалка Личного кабинета -->
+  <div class="modal-backdrop" id="cabinetBackdrop">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="lk-header">
+        <div class="lk-avatar" id="lkAvatar"></div>
+        <div>
+          <h2 id="lkName" style="margin:0 0 4px; font-size:20px;"></h2>
+          <div class="meta" id="lkCreated"></div>
+          <div class="meta" id="lkActivity" style="margin-top:2px;"></div>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="lkStats"></div>
+
+      <div class="review-card">
+        <div style="font-weight:700; font-size:13px; margin-bottom:4px;">🐧 Статус пары и активность</div>
+        <div class="meta" id="lkExtra"></div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button type="button" id="lkClose" class="primary">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка Настроек -->
+  <div class="modal-backdrop" id="settingsBackdrop">
+    <div class="modal-box" style="max-width:520px;">
+      <h2 style="margin:0 0 10px; font-size:18px;">Настройки</h2>
+
+      <div class="setting-row">
+        <div>
+          <div style="font-weight:600; font-size:13.5px;">Тема оформления</div>
+          <div class="meta">Меняет фон, карточки, модалки и контраст</div>
+        </div>
+        <div class="theme-switch">
+          <button type="button" class="theme-btn" data-theme-val="dark">Тёмная</button>
+          <button type="button" class="theme-btn" data-theme-val="light">Светлая</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div style="font-weight:600; font-size:13.5px;">Цвет выделения своих карточек</div>
+          <div class="meta">Сохраняется отдельно для твоего аккаунта</div>
+        </div>
+        <div id="colorSwatches" style="display:flex; flex-wrap:wrap; gap:6px; max-width:235px;"></div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div style="font-weight:600; font-size:13.5px;">Аватарка из ТГ / ссылка</div>
+          <div class="meta">Если бот не записал фото в профиль, можно вставить URL сюда</div>
+        </div>
+        <div style="display:flex; gap:6px; width:100%;">
+          <input id="avatarUrlInput" placeholder="https://..." style="flex:1;" />
+          <button type="button" id="saveAvatarBtn">Сохранить</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div style="font-weight:600; font-size:13.5px;">Компактная сетка</div>
+          <div class="meta">Больше карточек на экране</div>
+        </div>
+        <button type="button" id="compactToggleBtn">Выкл</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div style="font-weight:600; font-size:13.5px;">Приветственный экран</div>
+          <div class="meta">Показать экран с сердечками при следующем заходе</div>
+        </div>
+        <button type="button" id="resetWelcomeBtn">Сбросить</button>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+        <button type="button" id="settingsClose" class="primary">Готово</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Модалка «Подробнее» -->
   <div class="modal-backdrop" id="modalBackdrop">
@@ -318,7 +433,7 @@
           <div id="mMeta" class="meta"></div>
         </div>
       </div>
-      <p id="mOverview" style="line-height:1.5; color:#f6dbe4; white-space:pre-line; font-size:13.5px;"></p>
+      <p id="mOverview" style="line-height:1.5; white-space:pre-line; font-size:13.5px;"></p>
       <div style="display:flex; justify-content:flex-end; margin-top:12px;">
         <button type="button" id="mClose" class="primary">Закрыть</button>
       </div>
@@ -368,6 +483,10 @@
 
     const AUTH_KEY = "our_corner_logged_in_user_v1";
     const COLOR_MAP_KEY = "our_corner_user_colors_v1";
+    const AVATAR_MAP_KEY = "our_corner_user_avatars_v1";
+    const FIRST_SEEN_KEY = "our_corner_user_first_seen_v1";
+    const THEME_KEY = "our_corner_theme_v1";
+    const COMPACT_KEY = "our_corner_compact_v1";
     const SECRET_WORD = "пингвином";
     const PALETTE = [
       "#ff5d8f", "#ff9ebb", "#38bdf8", "#a78bfa", "#34d399",
@@ -378,7 +497,11 @@
     let profiles = [];
     let currentCat = "movies";
     let currentUser = localStorage.getItem(AUTH_KEY) || "";
-    let userColors = loadColorMap();
+    let userColors = loadJsonMap(COLOR_MAP_KEY);
+    let userAvatars = loadJsonMap(AVATAR_MAP_KEY);
+    let firstSeenMap = loadJsonMap(FIRST_SEEN_KEY);
+    let currentTheme = localStorage.getItem(THEME_KEY) || "dark";
+    let isCompact = localStorage.getItem(COMPACT_KEY) === "1";
     let activeItem = null;
     let draftReviews = {};
     let extraAuthors = [];
@@ -390,27 +513,62 @@
       return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
 
-    function loadColorMap() {
+    function loadJsonMap(key) {
       try {
-        const parsed = JSON.parse(localStorage.getItem(COLOR_MAP_KEY) || "{}");
+        const parsed = JSON.parse(localStorage.getItem(key) || "{}");
         return parsed && typeof parsed === "object" ? parsed : {};
-      } catch {
-        return {};
-      }
+      } catch { return {}; }
     }
 
-    function saveColorMap() {
-      localStorage.setItem(COLOR_MAP_KEY, JSON.stringify(userColors));
+    function normName(n) { return (n || "").trim().toLowerCase(); }
+
+    function applyThemeAndLayout() {
+      document.documentElement.setAttribute("data-theme", currentTheme === "light" ? "light" : "dark");
+      localStorage.setItem(THEME_KEY, currentTheme);
+      document.querySelectorAll(".theme-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.themeVal === currentTheme);
+      });
+      const grid = document.getElementById("grid");
+      grid.classList.toggle("compact", isCompact);
+      const compactBtn = document.getElementById("compactToggleBtn");
+      if (compactBtn) compactBtn.textContent = isCompact ? "Вкл" : "Выкл";
     }
 
     function getUserColor(name) {
-      const key = (name || "").trim().toLowerCase();
-      if (!key) return PALETTE[0];
-      if (!userColors[key]) {
-        userColors[key] = PALETTE[0];
-        saveColorMap();
+      const k = normName(name);
+      if (!k) return PALETTE[0];
+      if (!userColors[k]) {
+        userColors[k] = PALETTE[0];
+        localStorage.setItem(COLOR_MAP_KEY, JSON.stringify(userColors));
       }
-      return userColors[key];
+      return userColors[k];
+    }
+
+    function getProfileRecord(name) {
+      const k = normName(name);
+      return profiles.find((p) => normName(p.display_name) === k) || null;
+    }
+
+    function getUserAvatar(name) {
+      const k = normName(name);
+      if (userAvatars[k]) return userAvatars[k];
+      const rec = getProfileRecord(name);
+      return rec?.avatar_url || rec?.photo_url || "";
+    }
+
+    function getInitials(name) {
+      const parts = String(name || "?").trim().split(/\s+/);
+      return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "") || "?").toUpperCase();
+    }
+
+    function renderAvatarInto(el, name, color) {
+      const url = getUserAvatar(name);
+      el.style.background = color;
+      if (url) {
+        el.innerHTML = `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" referrerpolicy="no-referrer" onerror="this.remove(); this.parentElement.textContent='${escapeHtml(getInitials(name))}';" />`;
+      } else {
+        el.textContent = getInitials(name);
+      }
     }
 
     function parseProgress(text) {
@@ -421,34 +579,27 @@
     function syncGateAndApp() {
       const appWrap = document.getElementById("appWrap");
       const authGate = document.getElementById("authGate");
-      const chip = document.getElementById("authChip");
-      const nameEl = document.getElementById("authName");
-      const dotEl = document.getElementById("authDot");
-      const colorBar = document.getElementById("colorBar");
-
       if (currentUser) {
         const col = getUserColor(currentUser);
         document.body.classList.remove("locked");
         appWrap.hidden = false;
         authGate.classList.remove("open");
-        chip.hidden = false;
-        nameEl.textContent = currentUser;
-        dotEl.style.background = col;
-        dotEl.style.boxShadow = `0 0 8px ${col}`;
-        colorBar.classList.add("visible");
+        document.getElementById("headerName").textContent = currentUser;
+        const menuBtn = document.getElementById("profileMenuBtn");
+        menuBtn.style.setProperty("--profile-color", col);
+        renderAvatarInto(document.getElementById("headerAvatar"), currentUser, col);
       } else {
         document.body.classList.add("locked");
         appWrap.hidden = true;
-        colorBar.classList.remove("visible");
-        if (!welcomeActive) {
-          authGate.classList.add("open");
-        }
+        document.getElementById("profileDropdown").classList.remove("open");
+        if (!welcomeActive) authGate.classList.add("open");
       }
       renderColorSwatches();
     }
 
     function renderColorSwatches() {
       const wrap = document.getElementById("colorSwatches");
+      if (!wrap) return;
       wrap.innerHTML = "";
       const activeColor = getUserColor(currentUser);
       for (const hex of PALETTE) {
@@ -459,8 +610,8 @@
         btn.title = hex;
         btn.onclick = () => {
           if (!currentUser) return;
-          userColors[currentUser.trim().toLowerCase()] = hex;
-          saveColorMap();
+          userColors[normName(currentUser)] = hex;
+          localStorage.setItem(COLOR_MAP_KEY, JSON.stringify(userColors));
           syncGateAndApp();
           render();
         };
@@ -475,10 +626,14 @@
     }
 
     async function loadProfiles() {
-      const { data, error } = await sb.from("user_profiles").select("telegram_id, display_name").order("telegram_id");
-      if (!error && Array.isArray(data)) {
-        profiles = data;
+      let res = await sb.from("user_profiles").select("*").order("telegram_id");
+      if (res.error) {
+        res = await sb.from("user_profiles").select("telegram_id, display_name").order("telegram_id");
+      }
+      if (!res.error && Array.isArray(res.data)) {
+        profiles = res.data;
         populateProfileDatalist();
+        syncGateAndApp();
       }
     }
 
@@ -491,25 +646,21 @@
       render();
     }
 
+    function isMineItem(it) {
+      if (!currentUser) return false;
+      return normName(it.added_by) === normName(currentUser);
+    }
+
     function getAuthorsForItem(it) {
       const map = new Map();
-      for (const p of profiles) {
-        const key = `tg_${p.telegram_id}`;
-        map.set(key, p.display_name);
-      }
-      const revs = it?.reviews || {};
-      for (const [key, val] of Object.entries(revs)) {
+      for (const p of profiles) map.set(`tg_${p.telegram_id}`, p.display_name);
+      for (const [key, val] of Object.entries(it?.reviews || {})) {
         if (!map.has(key)) map.set(key, val?.name || key);
       }
       for (const extra of extraAuthors) {
         if (!map.has(extra.key)) map.set(extra.key, extra.name);
       }
       return Array.from(map.entries()).map(([key, label]) => ({ key, label }));
-    }
-
-    function isMineItem(it) {
-      if (!currentUser) return false;
-      return (it.added_by || "").trim().toLowerCase() === currentUser.trim().toLowerCase();
     }
 
     function render() {
@@ -550,8 +701,7 @@
           hasEpisodes && it.progress_text ? `📍 ${it.progress_text}` : "",
         ].filter(Boolean);
 
-        const revs = it.reviews || {};
-        const revBadges = Object.entries(revs)
+        const revBadges = Object.entries(it.reviews || {})
           .filter(([, v]) => v?.rating)
           .map(([k, v]) => `${v.name || k}: ${"★".repeat(v.rating)}`);
 
@@ -597,6 +747,126 @@
       }
     }
 
+    // --- Меню профиля ---
+    const profileMenuBtn = document.getElementById("profileMenuBtn");
+    const profileDropdown = document.getElementById("profileDropdown");
+    profileMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = profileDropdown.classList.toggle("open");
+      profileMenuBtn.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#profileMenuWrap")) {
+        profileDropdown.classList.remove("open");
+        profileMenuBtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    // --- Личный кабинет ---
+    const cabinetBackdrop = document.getElementById("cabinetBackdrop");
+    document.getElementById("openCabinetBtn").addEventListener("click", () => {
+      profileDropdown.classList.remove("open");
+      const k = normName(currentUser);
+      const col = getUserColor(currentUser);
+      const rec = getProfileRecord(currentUser);
+      const createdRaw = rec?.created_at || firstSeenMap[k];
+      const createdStr = createdRaw
+        ? new Date(createdRaw).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })
+        : "дата уточняется";
+
+      const mineItems = items.filter((it) => normName(it.added_by) === k);
+      const countBy = (fn) => mineItems.filter(fn).length;
+      const moviesCount = countBy((it) => it.category === "movies" && it.media_type === "movie");
+      const seriesCount = countBy((it) => it.category === "movies" && it.media_type !== "movie");
+      const placesCount = countBy((it) => it.category === "places");
+      const wishCount = countBy((it) => it.category === "wishlist");
+      const ideasCount = countBy((it) => it.category === "ideas");
+      const doneCount = countBy((it) => it.is_done);
+
+      let ratingsSum = 0, ratingsCnt = 0;
+      for (const it of items) {
+        for (const [rk, rv] of Object.entries(it.reviews || {})) {
+          if (normName(rv?.name || rk) === k && rv?.rating) {
+            ratingsSum += Number(rv.rating);
+            ratingsCnt += 1;
+          }
+        }
+      }
+      const avgRating = ratingsCnt ? (ratingsSum / ratingsCnt).toFixed(1) : "—";
+      const totalDonePair = items.filter((it) => it.is_done).length;
+      const pairPct = items.length ? Math.round((totalDonePair / items.length) * 100) : 0;
+      const lastMine = mineItems[0]?.title || "пока ничего";
+
+      renderAvatarInto(document.getElementById("lkAvatar"), currentUser, col);
+      document.getElementById("lkName").textContent = currentUser;
+      document.getElementById("lkCreated").textContent = `В уголке с: ${createdStr}`;
+      document.getElementById("lkActivity").textContent = `Всего добавлено: ${mineItems.length} · Средняя оценка: ${avgRating} (${ratingsCnt})`;
+
+      document.getElementById("lkStats").innerHTML = [
+        ["Фильмы", moviesCount],
+        ["Сериалы/Аниме", seriesCount],
+        ["Места", placesCount],
+        ["Вишлист", wishCount],
+        ["Идеи", ideasCount],
+        ["Готово моих", doneCount],
+      ].map(([lbl, num]) => `
+        <div class="stat-box">
+          <div class="stat-num">${num}</div>
+          <div class="stat-lbl">${lbl}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("lkExtra").textContent =
+        `Общий прогресс списка: ${pairPct}% готово (${totalDonePair} из ${items.length}). Последнее добавленное тобой: «${lastMine}».`;
+
+      cabinetBackdrop.classList.add("open");
+    });
+    document.getElementById("lkClose").addEventListener("click", () => cabinetBackdrop.classList.remove("open"));
+    cabinetBackdrop.addEventListener("click", (e) => { if (e.target === cabinetBackdrop) cabinetBackdrop.classList.remove("open"); });
+
+    // --- Настройки ---
+    const settingsBackdrop = document.getElementById("settingsBackdrop");
+    document.getElementById("openSettingsBtn").addEventListener("click", () => {
+      profileDropdown.classList.remove("open");
+      document.getElementById("avatarUrlInput").value = getUserAvatar(currentUser);
+      renderColorSwatches();
+      applyThemeAndLayout();
+      settingsBackdrop.classList.add("open");
+    });
+    document.getElementById("settingsClose").addEventListener("click", () => settingsBackdrop.classList.remove("open"));
+    settingsBackdrop.addEventListener("click", (e) => { if (e.target === settingsBackdrop) settingsBackdrop.classList.remove("open"); });
+
+    document.querySelectorAll(".theme-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentTheme = btn.dataset.themeVal;
+        applyThemeAndLayout();
+      });
+    });
+
+    document.getElementById("saveAvatarBtn").addEventListener("click", async () => {
+      if (!currentUser) return;
+      const url = document.getElementById("avatarUrlInput").value.trim();
+      const k = normName(currentUser);
+      if (url) userAvatars[k] = url; else delete userAvatars[k];
+      localStorage.setItem(AVATAR_MAP_KEY, JSON.stringify(userAvatars));
+      syncGateAndApp();
+      const rec = getProfileRecord(currentUser);
+      if (rec?.telegram_id) {
+        await sb.from("user_profiles").update({ avatar_url: url || null }).eq("telegram_id", rec.telegram_id);
+      }
+    });
+
+    document.getElementById("compactToggleBtn").addEventListener("click", () => {
+      isCompact = !isCompact;
+      localStorage.setItem(COMPACT_KEY, isCompact ? "1" : "0");
+      applyThemeAndLayout();
+    });
+
+    document.getElementById("resetWelcomeBtn").addEventListener("click", () => {
+      localStorage.removeItem("our_corner_welcome_done_v1");
+      alert("Приветственный экран снова появится при перезагрузке страницы.");
+    });
+
     // --- Авторизация ---
     const loginName = document.getElementById("loginName");
     const loginPassword = document.getElementById("loginPassword");
@@ -614,15 +884,14 @@
     function submitLogin() {
       const name = loginName.value.trim().slice(0, 40);
       const pass = loginPassword.value.trim().toLowerCase();
-      if (!name) {
-        loginError.textContent = "Укажи имя — оно используется как логин.";
-        return;
-      }
-      if (pass !== SECRET_WORD) {
-        loginError.textContent = "Неверный пароль. Вспомни подсказку про начало отношений 🐧";
-        return;
-      }
+      if (!name) { loginError.textContent = "Укажи имя — оно используется как логин."; return; }
+      if (pass !== SECRET_WORD) { loginError.textContent = "Неверный пароль. Вспомни подсказку про начало отношений 🐧"; return; }
       currentUser = name;
+      const k = normName(name);
+      if (!firstSeenMap[k]) {
+        firstSeenMap[k] = new Date().toISOString();
+        localStorage.setItem(FIRST_SEEN_KEY, JSON.stringify(firstSeenMap));
+      }
       localStorage.setItem(AUTH_KEY, currentUser);
       localStorage.setItem("our_corner_display_name", currentUser);
       getUserColor(currentUser);
@@ -636,6 +905,7 @@
     loginName.addEventListener("keydown", (e) => { if (e.key === "Enter") loginPassword.focus(); });
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
+      profileDropdown.classList.remove("open");
       currentUser = "";
       items = [];
       document.getElementById("grid").innerHTML = "";
@@ -645,7 +915,7 @@
       syncGateAndApp();
     });
 
-    // --- Окно сезонов и серий ---
+    // --- Сезоны и серии ---
     const epBackdrop = document.getElementById("epBackdrop");
     const epSeasonSel = document.getElementById("epSeason");
     const epCountInput = document.getElementById("epCountInput");
@@ -659,14 +929,11 @@
       epSeasonSel.innerHTML = "";
       for (let i = 1; i <= maxSeasons + 2; i++) {
         const opt = document.createElement("option");
-        opt.value = i;
-        opt.textContent = `Сезон ${i}`;
+        opt.value = i; opt.textContent = `Сезон ${i}`;
         if (i === cur.s) opt.selected = true;
         epSeasonSel.appendChild(opt);
       }
-      const guessedEps = it.episodes_count && it.seasons_count
-        ? Math.max(1, Math.round(it.episodes_count / it.seasons_count))
-        : 12;
+      const guessedEps = it.episodes_count && it.seasons_count ? Math.max(1, Math.round(it.episodes_count / it.seasons_count)) : 12;
       epCountInput.value = Math.max(guessedEps, cur.ep || 1);
       document.getElementById("epTitle").textContent = it.title;
       renderEpGrid();
@@ -682,9 +949,7 @@
       epGrid.innerHTML = "";
       for (let ep = 1; ep <= count; ep++) {
         const b = document.createElement("button");
-        b.type = "button";
-        b.className = "ep-btn";
-        b.textContent = ep;
+        b.type = "button"; b.className = "ep-btn"; b.textContent = ep;
         if (selSeason < cur.s || (selSeason === cur.s && ep < cur.ep)) b.classList.add("watched");
         if (selSeason === cur.s && ep === cur.ep) b.classList.add("current");
         b.onclick = async () => {
@@ -692,38 +957,29 @@
           const { error } = await sb.from("items").update({ progress_text: newText, is_watching: true }).eq("id", activeItem.id);
           if (error) { alert("Ошибка: " + error.message); return; }
           activeItem.progress_text = newText;
-          renderEpGrid();
-          loadItems();
+          renderEpGrid(); loadItems();
         };
         epGrid.appendChild(b);
       }
     }
-
     epSeasonSel.addEventListener("change", renderEpGrid);
     epCountInput.addEventListener("input", renderEpGrid);
     document.getElementById("epReset").addEventListener("click", async () => {
       if (!activeItem) return;
       const { error } = await sb.from("items").update({ progress_text: "" }).eq("id", activeItem.id);
       if (error) { alert("Ошибка: " + error.message); return; }
-      activeItem.progress_text = "";
-      renderEpGrid();
-      loadItems();
+      activeItem.progress_text = ""; renderEpGrid(); loadItems();
     });
     document.getElementById("epClose").addEventListener("click", () => epBackdrop.classList.remove("open"));
     epBackdrop.addEventListener("click", (e) => { if (e.target === epBackdrop) epBackdrop.classList.remove("open"); });
 
-    // --- Окно оценок и комментов ---
+    // --- Оценки и комменты ---
     const revBackdrop = document.getElementById("revBackdrop");
     function renderReviewsList() {
       const list = document.getElementById("revList");
       const authors = getAuthorsForItem(activeItem);
       list.innerHTML = "";
-
-      if (!authors.length) {
-        list.innerHTML = `<div class="meta">Пока никого нет — задайте имя в боте через /start или добавьте ниже.</div>`;
-        return;
-      }
-
+      if (!authors.length) { list.innerHTML = `<div class="meta">Пока никого нет — задайте имя в боте через /start или добавьте ниже.</div>`; return; }
       for (const u of authors) {
         const entry = draftReviews[u.key] || { name: u.label, rating: 0, comment: "" };
         const box = document.createElement("div");
@@ -738,17 +994,13 @@
         list.appendChild(box);
       }
     }
-
     function openReviewsModal(it) {
-      activeItem = it;
-      extraAuthors = [];
+      activeItem = it; extraAuthors = [];
       draftReviews = JSON.parse(JSON.stringify(it.reviews || {}));
       document.getElementById("revTitle").textContent = it.title;
       document.getElementById("newReviewerName").value = currentUser || localStorage.getItem("our_corner_display_name") || "";
-      renderReviewsList();
-      revBackdrop.classList.add("open");
+      renderReviewsList(); revBackdrop.classList.add("open");
     }
-
     document.getElementById("addReviewerBtn").addEventListener("click", () => {
       const inp = document.getElementById("newReviewerName");
       const name = inp.value.trim().slice(0, 40);
@@ -756,36 +1008,27 @@
       const slug = `web_${name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, "_")}_${Date.now().toString(36)}`;
       extraAuthors.push({ key: slug, name });
       draftReviews[slug] = { name, rating: 0, comment: "" };
-      inp.value = "";
-      renderReviewsList();
+      inp.value = ""; renderReviewsList();
     });
-
     document.getElementById("revList").addEventListener("click", (e) => {
       const star = e.target.closest(".star-btn");
       if (!star) return;
       const wrap = star.closest(".stars");
-      const key = wrap.dataset.user;
-      const label = wrap.dataset.label;
-      const n = Number(star.dataset.n);
+      const key = wrap.dataset.user, label = wrap.dataset.label, n = Number(star.dataset.n);
       draftReviews[key] = draftReviews[key] || { name: label, rating: 0, comment: "" };
-      draftReviews[key].name = label;
-      draftReviews[key].rating = n;
+      draftReviews[key].name = label; draftReviews[key].rating = n;
       wrap.querySelectorAll(".star-btn").forEach((b) => b.classList.toggle("on", Number(b.dataset.n) <= n));
     });
-
     document.getElementById("revSave").addEventListener("click", async () => {
       if (!activeItem) return;
       document.querySelectorAll("#revList textarea[data-comment]").forEach((ta) => {
-        const key = ta.dataset.comment;
-        const label = ta.dataset.label;
+        const key = ta.dataset.comment, label = ta.dataset.label;
         draftReviews[key] = draftReviews[key] || { name: label, rating: 0, comment: "" };
-        draftReviews[key].name = label;
-        draftReviews[key].comment = ta.value.trim();
+        draftReviews[key].name = label; draftReviews[key].comment = ta.value.trim();
       });
       const { error } = await sb.from("items").update({ reviews: draftReviews }).eq("id", activeItem.id);
       if (error) { alert("Не удалось сохранить оценку: " + error.message); return; }
-      revBackdrop.classList.remove("open");
-      loadItems();
+      revBackdrop.classList.remove("open"); loadItems();
     });
     document.getElementById("revClose").addEventListener("click", () => revBackdrop.classList.remove("open"));
     revBackdrop.addEventListener("click", (e) => { if (e.target === revBackdrop) revBackdrop.classList.remove("open"); });
@@ -798,28 +1041,20 @@
       const it = items.find((x) => String(x.id) === String(btn.dataset.id));
       if (!it) return;
       const act = btn.dataset.act;
-
       if (act === "open") {
         document.getElementById("mTitle").textContent = it.title || "";
         document.getElementById("mMeta").textContent = [typeLabel(it.media_type), it.year, it.rating && `★ ${it.rating}`, it.runtime_info, it.added_by && `От: ${it.added_by}`].filter(Boolean).join(" · ");
         document.getElementById("mOverview").textContent = it.overview || it.notes || "Описание пока не добавлено.";
         const img = document.getElementById("mImg");
         if (it.image_url) { img.src = it.image_url; img.hidden = false; } else { img.hidden = true; }
-        backdrop.classList.add("open");
-        return;
+        backdrop.classList.add("open"); return;
       }
       if (act === "episodes") { openEpisodesModal(it); return; }
       if (act === "reviews") { openReviewsModal(it); return; }
-
       let res;
-      if (act === "watch") {
-        res = await sb.from("items").update({ is_watching: !it.is_watching }).eq("id", it.id);
-      } else if (act === "done") {
-        res = await sb.from("items").update({ is_done: !it.is_done, is_watching: false }).eq("id", it.id);
-      } else if (act === "del") {
-        res = await sb.from("items").delete().eq("id", it.id);
-      }
-
+      if (act === "watch") res = await sb.from("items").update({ is_watching: !it.is_watching }).eq("id", it.id);
+      else if (act === "done") res = await sb.from("items").update({ is_done: !it.is_done, is_watching: false }).eq("id", it.id);
+      else if (act === "del") res = await sb.from("items").delete().eq("id", it.id);
       if (res?.error) { console.error(res.error); alert("Ошибка: " + res.error.message); return; }
       loadItems();
     });
@@ -843,100 +1078,84 @@
       const canvas = document.getElementById("global-love-bg");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-
       const resize = () => {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.floor(innerWidth * dpr);
         canvas.height = Math.floor(innerHeight * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       };
-      resize();
-      addEventListener("resize", resize);
+      resize(); addEventListener("resize", resize);
 
       const hearts = Array.from({ length: 34 }, () => ({
-        x: Math.random() * innerWidth,
-        y: Math.random() * innerHeight,
-        size: 8 + Math.random() * 22,
-        speedY: 0.22 + Math.random() * 0.55,
-        drift: (Math.random() - 0.5) * 0.35,
-        alpha: 0.14 + Math.random() * 0.42,
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        size: 8 + Math.random() * 22, speedY: 0.22 + Math.random() * 0.55,
+        drift: (Math.random() - 0.5) * 0.35, alpha: 0.14 + Math.random() * 0.42,
         phase: Math.random() * Math.PI * 2,
       }));
-
       const sparks = Array.from({ length: 65 }, () => ({
-        x: Math.random() * innerWidth,
-        y: Math.random() * innerHeight,
-        r: 0.8 + Math.random() * 2.2,
-        speedY: 0.14 + Math.random() * 0.42,
+        x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+        r: 0.8 + Math.random() * 2.2, speedY: 0.14 + Math.random() * 0.42,
         alpha: 0.18 + Math.random() * 0.55,
       }));
 
-      function drawHeart(x, y, size, alpha) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.globalAlpha = alpha;
-        const s = size / 16;
-        ctx.scale(s, s);
-        ctx.beginPath();
-        ctx.moveTo(0, 5);
+      function drawHeart(x, y, size, alpha, fill, stroke) {
+        ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha;
+        const s = size / 16; ctx.scale(s, s);
+        ctx.beginPath(); ctx.moveTo(0, 5);
         ctx.bezierCurveTo(-9, -4, -16, 4, 0, 16);
         ctx.bezierCurveTo(16, 4, 9, -4, 0, 5);
-        ctx.fillStyle = "rgba(255, 110, 145, 0.55)";
-        ctx.strokeStyle = "rgba(255, 210, 222, 0.85)";
-        ctx.lineWidth = 1.4;
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 1.4;
+        ctx.fill(); ctx.stroke(); ctx.restore();
       }
 
       function renderBg(t) {
+        const styles = getComputedStyle(document.documentElement);
+        const g0 = styles.getPropertyValue("--bg-grad-start").trim();
+        const g1 = styles.getPropertyValue("--bg-grad-mid").trim();
+        const g2 = styles.getPropertyValue("--bg-grad-end").trim();
+        const fill = styles.getPropertyValue("--heart-fill").trim();
+        const stroke = styles.getPropertyValue("--heart-stroke").trim();
+        const sparkRgb = styles.getPropertyValue("--spark-rgb").trim();
+
         const grad = ctx.createLinearGradient(0, 0, innerWidth, innerHeight);
-        grad.addColorStop(0, "#4b0d38");
-        grad.addColorStop(0.5, "#7d1128");
-        grad.addColorStop(1, "#3b050c");
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, innerWidth, innerHeight);
+        grad.addColorStop(0, g0); grad.addColorStop(0.5, g1); grad.addColorStop(1, g2);
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, innerWidth, innerHeight);
 
         for (const sp of sparks) {
           sp.y -= sp.speedY;
           if (sp.y < -10) { sp.y = innerHeight + 10; sp.x = Math.random() * innerWidth; }
-          ctx.beginPath();
-          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 225, 235, ${sp.alpha * (0.6 + 0.4 * Math.sin(t * 0.003 + sp.x))})`;
+          ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${sparkRgb}, ${sp.alpha * (0.6 + 0.4 * Math.sin(t * 0.003 + sp.x))})`;
           ctx.fill();
         }
-
         for (const hr of hearts) {
           hr.y -= hr.speedY;
           hr.x += hr.drift + Math.sin(t * 0.0012 + hr.phase) * 0.25;
           if (hr.y < -40) { hr.y = innerHeight + 40; hr.x = Math.random() * innerWidth; }
-          drawHeart(hr.x, hr.y, hr.size, hr.alpha);
+          drawHeart(hr.x, hr.y, hr.size, hr.alpha, fill, stroke);
         }
-
         requestAnimationFrame(renderBg);
       }
       requestAnimationFrame(renderBg);
     })();
 
+    applyThemeAndLayout();
     loadProfiles();
     syncGateAndApp();
     if (currentUser) loadItems();
   </script>
 
-  <!-- Приветственный экран (первый вход) -->
+  <!-- Приветственный экран -->
   <div id="love-welcome" class="love-welcome" aria-modal="true" role="dialog">
     <div class="love-backdrop"></div>
-
     <div class="love-card">
       <div class="love-badge">Наш Уголок</div>
       <h1 class="love-title">Ты готова создать Наш Уголок, любимая?</h1>
       <p class="love-subtitle">Маленький мир только для нас двоих — фильмы, места, мечты и оценки.</p>
-
       <label class="love-input-wrap">
         <span>Как тебя подписать (необязательно)</span>
         <input id="love-name-input" type="text" maxlength="40" placeholder="Введите имя" autocomplete="nickname" />
       </label>
-
       <div class="love-actions" id="love-actions">
         <button type="button" class="btn-yes" id="love-yes-btn">Да ❤️</button>
         <button type="button" class="btn-no" id="love-no-btn">Нет</button>
@@ -945,130 +1164,22 @@
   </div>
 
   <style>
-    .love-welcome {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      transition: opacity 0.45s ease, visibility 0.45s ease;
-    }
-    .love-welcome.is-hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-    .love-backdrop {
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(circle at 50% 45%, rgba(45, 6, 18, 0.25), rgba(20, 3, 10, 0.65));
-      backdrop-filter: blur(11px);
-      -webkit-backdrop-filter: blur(11px);
-    }
-    .love-card {
-      position: relative;
-      z-index: 2;
-      width: min(92vw, 440px);
-      padding: 32px 26px;
-      border-radius: 26px;
-      background: rgba(34, 9, 19, 0.72);
-      border: 1px solid rgba(255, 182, 203, 0.28);
-      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-      color: #fff5f8;
-      text-align: center;
-    }
-    .love-badge {
-      display: inline-block;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      background: rgba(255, 110, 150, 0.2);
-      border: 1px solid rgba(255, 165, 190, 0.4);
-      margin-bottom: 14px;
-    }
-    .love-title {
-      margin: 0 0 10px;
-      font-size: clamp(22px, 5vw, 28px);
-      line-height: 1.2;
-    }
-    .love-subtitle {
-      margin: 0 0 20px;
-      font-size: 14px;
-      color: rgba(255, 228, 236, 0.82);
-    }
-    .love-input-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      text-align: left;
-      font-size: 12px;
-      color: rgba(255, 214, 226, 0.85);
-      margin-bottom: 22px;
-    }
-    .love-input-wrap input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 12px 14px;
-      border-radius: 14px;
-      border: 1px solid rgba(255, 180, 205, 0.35);
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-    }
-    .love-actions {
-      position: relative;
-      min-height: 112px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-    }
-    .btn-yes {
-      padding: 13px 28px;
-      border: 0;
-      border-radius: 16px;
-      font-size: 16px;
-      font-weight: 700;
-      color: #2b0714;
-      background: linear-gradient(135deg, #ff9ebb, #ffd6e3);
-      box-shadow: 0 10px 28px rgba(255, 125, 168, 0.45);
-      cursor: pointer;
-      z-index: 2;
-    }
-    .btn-no {
-      position: relative;
-      padding: 13px 24px;
-      border-radius: 16px;
-      font-size: 16px;
-      font-weight: 700;
-      color: #ff4d6d;
-      background: rgba(255, 45, 85, 0.16);
-      border: 2px solid #ff4d6d;
-      box-shadow: 0 0 0 4px rgba(255, 77, 109, 0.22), 0 0 24px rgba(255, 77, 109, 0.65);
-      cursor: pointer;
-      transition: left 0.14s ease, top 0.14s ease, transform 0.14s ease;
-      z-index: 3;
-      touch-action: none;
-    }
-    .burst-heart {
-      position: fixed;
-      pointer-events: none;
-      z-index: 10000;
-      animation: burstUp var(--dur, 1.4s) cubic-bezier(0.16, 0.85, 0.35, 1) forwards;
-    }
+    .love-welcome { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden; transition: opacity 0.45s ease, visibility 0.45s ease; }
+    .love-welcome.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .love-backdrop { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(45, 6, 18, 0.25), rgba(20, 3, 10, 0.65)); backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); }
+    .love-card { position: relative; z-index: 2; width: min(92vw, 440px); padding: 32px 26px; border-radius: 26px; background: rgba(34, 9, 19, 0.78); border: 1px solid rgba(255, 182, 203, 0.28); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); color: #fff5f8; text-align: center; }
+    .love-badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; background: rgba(255, 110, 150, 0.2); border: 1px solid rgba(255, 165, 190, 0.4); margin-bottom: 14px; }
+    .love-title { margin: 0 0 10px; font-size: clamp(22px, 5vw, 28px); line-height: 1.2; }
+    .love-subtitle { margin: 0 0 20px; font-size: 14px; color: rgba(255, 228, 236, 0.82); }
+    .love-input-wrap { display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 12px; color: rgba(255, 214, 226, 0.85); margin-bottom: 22px; }
+    .love-input-wrap input { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(255, 180, 205, 0.35); background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 15px; outline: none; }
+    .love-actions { position: relative; min-height: 112px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+    .btn-yes { padding: 13px 28px; border: 0; border-radius: 16px; font-size: 16px; font-weight: 700; color: #2b0714; background: linear-gradient(135deg, #ff9ebb, #ffd6e3); box-shadow: 0 10px 28px rgba(255, 125, 168, 0.45); cursor: pointer; z-index: 2; }
+    .btn-no { position: relative; padding: 13px 24px; border-radius: 16px; font-size: 16px; font-weight: 700; color: #ff4d6d; background: rgba(255, 45, 85, 0.16); border: 2px solid #ff4d6d; box-shadow: 0 0 0 4px rgba(255, 77, 109, 0.22), 0 0 24px rgba(255, 77, 109, 0.65); cursor: pointer; transition: left 0.14s ease, top 0.14s ease, transform 0.14s ease; z-index: 3; touch-action: none; }
+    .burst-heart { position: fixed; pointer-events: none; z-index: 10000; animation: burstUp var(--dur, 1.4s) cubic-bezier(0.16, 0.85, 0.35, 1) forwards; }
     @keyframes burstUp {
-      0% {
-        transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
-        opacity: 1;
-      }
-      100% {
-        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--scale, 1.5)) rotate(var(--rot, 25deg));
-        opacity: 0;
-      }
+      0% { transform: translate(-50%, -50%) scale(0.45) rotate(0deg); opacity: 1; }
+      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--scale, 1.5)) rotate(var(--rot, 25deg)); opacity: 0; }
     }
   </style>
 
@@ -1078,13 +1189,9 @@
     const NAME_KEY = "our_corner_display_name";
     const overlay = document.getElementById("love-welcome");
     if (!overlay) return;
-
     const params = new URLSearchParams(location.search);
     const shouldShow = localStorage.getItem(STORAGE_KEY) !== "1" || params.get("welcome") === "1";
-    if (!shouldShow) {
-      overlay.remove();
-      return;
-    }
+    if (!shouldShow) { overlay.remove(); return; }
 
     window.welcomeActive = true;
     document.getElementById("authGate").classList.remove("open");
@@ -1093,28 +1200,17 @@
     const yesBtn = document.getElementById("love-yes-btn");
     const nameInput = document.getElementById("love-name-input");
     let noEscaped = false;
-
     const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
     function dodgeNo(e) {
-      if (e) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      const pad = 18;
-      const bw = noBtn.offsetWidth || 90;
-      const bh = noBtn.offsetHeight || 48;
-      const maxX = Math.max(pad, innerWidth - bw - pad);
-      const maxY = Math.max(pad, innerHeight - bh - pad);
-
-      let x = pad + Math.random() * (maxX - pad);
-      let y = pad + Math.random() * (maxY - pad);
-
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      const pad = 18, bw = noBtn.offsetWidth || 90, bh = noBtn.offsetHeight || 48;
+      const maxX = Math.max(pad, innerWidth - bw - pad), maxY = Math.max(pad, innerHeight - bh - pad);
+      let x = pad + Math.random() * (maxX - pad), y = pad + Math.random() * (maxY - pad);
       const yr = yesBtn.getBoundingClientRect();
       if (x > yr.left - bw - 18 && x < yr.right + 18 && y > yr.top - bh - 18 && y < yr.bottom + 18) {
         y = yr.bottom + 36 < maxY ? yr.bottom + 36 : Math.max(pad, yr.top - bh - 36);
       }
-
       noEscaped = true;
       noBtn.style.position = "fixed";
       noBtn.style.left = `${clamp(x, pad, maxX)}px`;
@@ -1124,34 +1220,27 @@
 
     addEventListener("resize", () => {
       if (!noEscaped) return;
-      const pad = 18;
-      const bw = noBtn.offsetWidth || 90;
-      const bh = noBtn.offsetHeight || 48;
+      const pad = 18, bw = noBtn.offsetWidth || 90, bh = noBtn.offsetHeight || 48;
       const rect = noBtn.getBoundingClientRect();
       noBtn.style.left = `${clamp(rect.left, pad, Math.max(pad, innerWidth - bw - pad))}px`;
       noBtn.style.top = `${clamp(rect.top, pad, Math.max(pad, innerHeight - bh - pad))}px`;
     });
 
-    ["pointerenter", "pointerdown", "touchstart", "focus", "click"].forEach((ev) => {
-      noBtn.addEventListener(ev, dodgeNo, { passive: false });
-    });
+    ["pointerenter", "pointerdown", "touchstart", "focus", "click"].forEach((ev) => noBtn.addEventListener(ev, dodgeNo, { passive: false }));
 
     function spawnRedHeartsBurst(cx, cy) {
       const glyphs = ["❤️", "♥️", "❣️", "💘", "🌹"];
-      const total = 65;
-      for (let i = 0; i < total; i++) {
+      for (let i = 0; i < 65; i++) {
         const hEl = document.createElement("div");
         hEl.className = "burst-heart";
         hEl.textContent = glyphs[i % glyphs.length];
-        const angle = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.4;
+        const angle = (Math.PI * 2 * i) / 65 + (Math.random() - 0.5) * 0.4;
         const dist = 120 + Math.random() * 340;
-        const dx = Math.cos(angle) * dist;
-        const dy = Math.sin(angle) * dist - 140;
         hEl.style.left = `${cx + (Math.random() - 0.5) * 40}px`;
         hEl.style.top = `${cy + (Math.random() - 0.5) * 24}px`;
         hEl.style.fontSize = `${18 + Math.random() * 24}px`;
-        hEl.style.setProperty("--dx", `${dx}px`);
-        hEl.style.setProperty("--dy", `${dy}px`);
+        hEl.style.setProperty("--dx", `${Math.cos(angle) * dist}px`);
+        hEl.style.setProperty("--dy", `${Math.sin(angle) * dist - 140}px`);
         hEl.style.setProperty("--scale", `${1.1 + Math.random() * 1.1}`);
         hEl.style.setProperty("--rot", `${(Math.random() - 0.5) * 90}deg`);
         hEl.style.setProperty("--dur", `${1.1 + Math.random() * 0.9}s`);
@@ -1162,30 +1251,19 @@
 
     function acceptLove() {
       const name = nameInput.value.trim().slice(0, 40);
-      if (name) {
-        localStorage.setItem(NAME_KEY, name);
-      }
+      if (name) localStorage.setItem(NAME_KEY, name);
       localStorage.setItem(STORAGE_KEY, "1");
-
       const rect = yesBtn.getBoundingClientRect();
       spawnRedHeartsBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
-
       overlay.classList.add("is-hidden");
       setTimeout(() => {
         overlay.remove();
-        if (typeof window.openAuthAfterWelcome === "function") {
-          window.openAuthAfterWelcome(name);
-        }
+        if (typeof window.openAuthAfterWelcome === "function") window.openAuthAfterWelcome(name);
       }, 420);
     }
 
     yesBtn.addEventListener("click", acceptLove);
-    nameInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        acceptLove();
-      }
-    });
+    nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); acceptLove(); } });
   })();
   </script>
 </body>
