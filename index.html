@@ -42,6 +42,9 @@
       margin: 0 auto;
       padding: 18px 14px 56px;
     }
+    body.locked .wrap {
+      display: none;
+    }
     header {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
       padding: 12px 16px; border-radius: 16px;
@@ -188,11 +191,39 @@
     .add-reviewer { display: flex; gap: 8px; margin-top: 10px; }
     .add-reviewer input { flex: 1; }
 
+    /* Отдельный полноэкранный экран авторизации */
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 9000;
+      display: none;
+      place-items: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 45%, rgba(45, 6, 18, 0.32), rgba(16, 2, 8, 0.78));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .auth-gate.open { display: grid; }
+    .auth-card {
+      width: min(94vw, 430px);
+      padding: 30px 26px;
+      border-radius: 24px;
+      background: rgba(34, 9, 19, 0.84);
+      border: 1px solid rgba(255, 182, 203, 0.28);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+      color: var(--text);
+    }
     .login-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
     .login-field label { font-size: 12.5px; color: var(--muted); }
+    .login-field input {
+      padding: 11px 13px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 180, 205, 0.32);
+    }
     .hint-box {
       margin: 10px 0 14px; padding: 11px 13px; border-radius: 12px;
-      background: rgba(255, 93, 143, 0.12); border: 1px dashed rgba(255, 182, 203, 0.35);
+      background: rgba(255, 93, 143, 0.14); border: 1px dashed rgba(255, 182, 203, 0.38);
       font-size: 12.5px; line-height: 1.45; color: #ffe7ef;
     }
     .error-text { color: #ff8fa3; font-size: 12.5px; min-height: 18px; margin-top: 4px; }
@@ -204,10 +235,10 @@
     }
   </style>
 </head>
-<body>
+<body class="locked">
   <canvas id="global-love-bg" aria-hidden="true"></canvas>
 
-  <div class="wrap">
+  <div class="wrap" id="appWrap" hidden>
     <header>
       <div class="brand-row">
         <h1>Наш Уголок</h1>
@@ -224,8 +255,7 @@
           <option value="active">В планах</option>
           <option value="done">Готово</option>
         </select>
-        <button id="loginBtn" type="button" class="ghost">Войти</button>
-        <button id="logoutBtn" type="button" class="ghost" hidden>Выйти</button>
+        <button id="logoutBtn" type="button" class="ghost">Выйти</button>
         <button id="refreshBtn" type="button" class="primary">Обновить</button>
       </div>
     </header>
@@ -248,11 +278,12 @@
     <div class="empty" id="empty" hidden>Тут пока пусто — закинь что-нибудь через бота в ТГ.</div>
   </div>
 
-  <!-- Модалка входа -->
-  <div class="modal-backdrop" id="loginBackdrop">
-    <div class="modal-box" style="max-width:430px;">
-      <h2 style="margin:0 0 6px; font-size:18px;">Вход в аккаунт</h2>
-      <div class="meta" style="margin-bottom:10px;">Логин — имя из профиля бота в ТГ (или любое своё), пароль — общее слово.</div>
+  <!-- Отдельный экран авторизации (после приветствия, до входа контент скрыт) -->
+  <section class="auth-gate" id="authGate" aria-modal="true" role="dialog" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <div class="love-badge" style="margin-bottom:10px;">Авторизация</div>
+      <h2 id="authTitle" style="margin:0 0 6px; font-size:21px;">Вход в Наш Уголок</h2>
+      <div class="meta" style="margin-bottom:14px;">Логин — имя из профиля бота в ТГ, пароль — общее кодовое слово.</div>
 
       <div class="login-field">
         <label for="loginName">Имя (логин)</label>
@@ -262,21 +293,20 @@
 
       <div class="login-field">
         <label for="loginPassword">Пароль</label>
-        <input id="loginPassword" type="password" placeholder="Кодовое слово" autocomplete="current-password" />
+        <input id="loginPassword" type="password" placeholder="Введите пароль" autocomplete="current-password" />
       </div>
 
       <div class="hint-box">
-        🐧 <strong>Подсказка:</strong> когда мы начинали встречаться, я спросил: <em>«Ты будешь моим пингвином?»</em> — ведь пингвины выбирают пару раз и навсегда.
+        🐧 <strong>Подсказка:</strong> Каким животным я предложил тебе быть в начале отношений?
       </div>
 
       <div class="error-text" id="loginError"></div>
 
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:10px;">
-        <button type="button" id="loginClose">Отмена</button>
-        <button type="button" id="loginSubmit" class="primary">Войти</button>
+        <button type="button" id="loginSubmit" class="primary" style="width:100%; padding:11px 14px; font-size:15px;">Войти</button>
       </div>
     </div>
-  </div>
+  </section>
 
   <!-- Модалка «Подробнее» -->
   <div class="modal-backdrop" id="modalBackdrop">
@@ -338,18 +368,10 @@
 
     const AUTH_KEY = "our_corner_logged_in_user_v1";
     const COLOR_MAP_KEY = "our_corner_user_colors_v1";
-    const SECRET_WORD = "пингвины";
+    const SECRET_WORD = "пингвином";
     const PALETTE = [
-      "#ff5d8f",
-      "#ff9ebb",
-      "#38bdf8",
-      "#a78bfa",
-      "#34d399",
-      "#fbbf24",
-      "#fb7185",
-      "#60a5fa",
-      "#c084fc",
-      "#f97316",
+      "#ff5d8f", "#ff9ebb", "#38bdf8", "#a78bfa", "#34d399",
+      "#fbbf24", "#fb7185", "#60a5fa", "#c084fc", "#f97316",
     ];
 
     let items = [];
@@ -360,6 +382,7 @@
     let activeItem = null;
     let draftReviews = {};
     let extraAuthors = [];
+    let welcomeActive = false;
 
     const typeLabel = (t) => t === "anime" ? "Аниме" : t === "tv" ? "Сериал" : t === "movie" ? "Фильм" : "";
 
@@ -395,28 +418,31 @@
       return m ? { s: Number(m[1]), ep: Number(m[2]) } : { s: 1, ep: 0 };
     }
 
-    function syncAuthUI() {
+    function syncGateAndApp() {
+      const appWrap = document.getElementById("appWrap");
+      const authGate = document.getElementById("authGate");
       const chip = document.getElementById("authChip");
       const nameEl = document.getElementById("authName");
       const dotEl = document.getElementById("authDot");
-      const loginBtn = document.getElementById("loginBtn");
-      const logoutBtn = document.getElementById("logoutBtn");
       const colorBar = document.getElementById("colorBar");
 
       if (currentUser) {
         const col = getUserColor(currentUser);
+        document.body.classList.remove("locked");
+        appWrap.hidden = false;
+        authGate.classList.remove("open");
         chip.hidden = false;
         nameEl.textContent = currentUser;
         dotEl.style.background = col;
         dotEl.style.boxShadow = `0 0 8px ${col}`;
-        loginBtn.hidden = true;
-        logoutBtn.hidden = false;
         colorBar.classList.add("visible");
       } else {
-        chip.hidden = true;
-        loginBtn.hidden = false;
-        logoutBtn.hidden = true;
+        document.body.classList.add("locked");
+        appWrap.hidden = true;
         colorBar.classList.remove("visible");
+        if (!welcomeActive) {
+          authGate.classList.add("open");
+        }
       }
       renderColorSwatches();
     }
@@ -435,7 +461,7 @@
           if (!currentUser) return;
           userColors[currentUser.trim().toLowerCase()] = hex;
           saveColorMap();
-          syncAuthUI();
+          syncGateAndApp();
           render();
         };
         wrap.appendChild(btn);
@@ -458,6 +484,7 @@
 
     async function loadItems() {
       await loadProfiles();
+      if (!currentUser) return;
       const { data, error } = await sb.from("items").select("*").order("id", { ascending: false });
       if (error) { console.error(error); alert("Ошибка загрузки: " + error.message); return; }
       items = data || [];
@@ -472,9 +499,7 @@
       }
       const revs = it?.reviews || {};
       for (const [key, val] of Object.entries(revs)) {
-        if (!map.has(key)) {
-          map.set(key, val?.name || key);
-        }
+        if (!map.has(key)) map.set(key, val?.name || key);
       }
       for (const extra of extraAuthors) {
         if (!map.has(extra.key)) map.set(extra.key, extra.name);
@@ -488,6 +513,7 @@
     }
 
     function render() {
+      if (!currentUser) return;
       const q = document.getElementById("search").value.trim().toLowerCase();
       const status = document.getElementById("statusFilter").value;
       const grid = document.getElementById("grid");
@@ -570,19 +596,19 @@
       }
     }
 
-    // --- Вход и выход ---
-    const loginBackdrop = document.getElementById("loginBackdrop");
+    // --- Авторизация ---
     const loginName = document.getElementById("loginName");
     const loginPassword = document.getElementById("loginPassword");
     const loginError = document.getElementById("loginError");
 
-    function openLoginModal() {
+    window.openAuthAfterWelcome = (prefillName = "") => {
+      welcomeActive = false;
       loginError.textContent = "";
-      loginName.value = currentUser || localStorage.getItem("our_corner_display_name") || "";
+      loginName.value = prefillName || localStorage.getItem("our_corner_display_name") || "";
       loginPassword.value = "";
-      loginBackdrop.classList.add("open");
+      syncGateAndApp();
       loginName.focus();
-    }
+    };
 
     function submitLogin() {
       const name = loginName.value.trim().slice(0, 40);
@@ -592,30 +618,30 @@
         return;
       }
       if (pass !== SECRET_WORD) {
-        loginError.textContent = "Неверный пароль. Вспомни подсказку про пингвинов 🐧";
+        loginError.textContent = "Неверный пароль. Вспомни подсказку про начало отношений 🐧";
         return;
       }
       currentUser = name;
       localStorage.setItem(AUTH_KEY, currentUser);
       localStorage.setItem("our_corner_display_name", currentUser);
       getUserColor(currentUser);
-      loginBackdrop.classList.remove("open");
-      syncAuthUI();
-      render();
+      loginError.textContent = "";
+      syncGateAndApp();
+      loadItems();
     }
 
-    document.getElementById("loginBtn").addEventListener("click", openLoginModal);
     document.getElementById("loginSubmit").addEventListener("click", submitLogin);
-    document.getElementById("loginClose").addEventListener("click", () => loginBackdrop.classList.remove("open"));
-    loginBackdrop.addEventListener("click", (e) => { if (e.target === loginBackdrop) loginBackdrop.classList.remove("open"); });
     loginPassword.addEventListener("keydown", (e) => { if (e.key === "Enter") submitLogin(); });
     loginName.addEventListener("keydown", (e) => { if (e.key === "Enter") loginPassword.focus(); });
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
       currentUser = "";
+      items = [];
+      document.getElementById("grid").innerHTML = "";
       localStorage.removeItem(AUTH_KEY);
-      syncAuthUI();
-      render();
+      loginPassword.value = "";
+      loginError.textContent = "";
+      syncGateAndApp();
     });
 
     // --- Окно сезонов и серий ---
@@ -716,22 +742,10 @@
       extraAuthors = [];
       draftReviews = JSON.parse(JSON.stringify(it.reviews || {}));
       document.getElementById("revTitle").textContent = it.title;
-      const savedName = currentUser || localStorage.getItem("our_corner_display_name") || "";
-      document.getElementById("newReviewerName").value = savedName;
+      document.getElementById("newReviewerName").value = currentUser || localStorage.getItem("our_corner_display_name") || "";
       renderReviewsList();
       revBackdrop.classList.add("open");
     }
-
-    window.setDisplayNameFromWelcome = (name) => {
-      const inp = document.getElementById("newReviewerName");
-      if (inp && name) inp.value = name;
-      if (!currentUser && name) {
-        currentUser = name;
-        localStorage.setItem(AUTH_KEY, currentUser);
-        syncAuthUI();
-      }
-      render();
-    };
 
     document.getElementById("addReviewerBtn").addEventListener("click", () => {
       const inp = document.getElementById("newReviewerName");
@@ -902,8 +916,9 @@
       requestAnimationFrame(renderBg);
     })();
 
-    syncAuthUI();
-    loadItems();
+    loadProfiles();
+    syncGateAndApp();
+    if (currentUser) loadItems();
   </script>
 
   <!-- Приветственный экран (первый вход) -->
@@ -1063,10 +1078,14 @@
     if (!overlay) return;
 
     const params = new URLSearchParams(location.search);
-    if (localStorage.getItem(STORAGE_KEY) === "1" && params.get("welcome") !== "1") {
+    const shouldShow = localStorage.getItem(STORAGE_KEY) !== "1" || params.get("welcome") === "1";
+    if (!shouldShow) {
       overlay.remove();
       return;
     }
+
+    window.welcomeActive = true;
+    document.getElementById("authGate").classList.remove("open");
 
     const noBtn = document.getElementById("love-no-btn");
     const yesBtn = document.getElementById("love-yes-btn");
@@ -1143,9 +1162,6 @@
       const name = nameInput.value.trim().slice(0, 40);
       if (name) {
         localStorage.setItem(NAME_KEY, name);
-        if (typeof window.setDisplayNameFromWelcome === "function") {
-          window.setDisplayNameFromWelcome(name);
-        }
       }
       localStorage.setItem(STORAGE_KEY, "1");
 
@@ -1153,7 +1169,12 @@
       spawnRedHeartsBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
 
       overlay.classList.add("is-hidden");
-      setTimeout(() => overlay.remove(), 500);
+      setTimeout(() => {
+        overlay.remove();
+        if (typeof window.openAuthAfterWelcome === "function") {
+          window.openAuthAfterWelcome(name);
+        }
+      }, 420);
     }
 
     yesBtn.addEventListener("click", acceptLove);
