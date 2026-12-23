@@ -7,13 +7,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #0b0e14;
-      --panel: rgba(20, 26, 38, 0.88);
-      --card: #141b29;
-      --border: rgba(255, 255, 255, 0.09);
-      --text: #eef2f7;
-      --muted: #93a1b5;
-      --accent: #4f7cff;
+      --bg: #1d0510;
+      --panel: rgba(34, 9, 19, 0.72);
+      --card: rgba(26, 8, 17, 0.78);
+      --border: rgba(255, 182, 203, 0.2);
+      --text: #fff5f8;
+      --muted: #e6b8c8;
+      --accent: #ff5d8f;
       --done: #22c55e;
       --warn: #f59e0b;
     }
@@ -22,51 +22,79 @@
       margin: 0;
       font-family: Inter, system-ui, -apple-system, sans-serif;
       color: var(--text);
-      background:
-        radial-gradient(900px 420px at 15% -10%, rgba(79, 124, 255, 0.22), transparent 60%),
-        radial-gradient(700px 380px at 85% 0%, rgba(168, 85, 247, 0.14), transparent 60%),
-        var(--bg);
+      background: var(--bg);
       min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
     }
-    .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 14px 56px; }
+    #global-love-bg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 14px 56px;
+    }
     header {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
-      padding: 12px 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border);
+      padding: 12px 16px; border-radius: 16px;
+      background: var(--panel); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     }
     h1 { margin: 0; font-size: 19px; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     input, select, button, textarea {
-      background: #0f1522; color: var(--text); border: 1px solid var(--border);
+      background: rgba(18, 4, 11, 0.72); color: var(--text); border: 1px solid var(--border);
       border-radius: 9px; padding: 7px 10px; font-size: 13px; outline: none; font-family: inherit;
     }
     button { cursor: pointer; transition: 0.14s ease; }
-    button:hover { background: #1d2940; }
-    button.primary { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
-    button.watching-active { background: rgba(245, 158, 11, 0.2); border-color: var(--warn); color: #fcd34d; }
-    button.done-active { background: rgba(34, 197, 94, 0.18); border-color: var(--done); color: #86efac; }
+    button:hover { background: rgba(255, 93, 143, 0.22); }
+    button.primary { background: linear-gradient(135deg, #ff5d8f, #ff85a1); border-color: transparent; color: #260410; font-weight: 700; }
+    button.watching-active { background: rgba(245, 158, 11, 0.22); border-color: var(--warn); color: #fcd34d; }
+    button.done-active { background: rgba(34, 197, 94, 0.2); border-color: var(--done); color: #86efac; }
 
-    .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0 16px; }
-    .tab { padding: 7px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
-    .tab.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      margin: 14px 0 16px;
+    }
+    .tabs, .author-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+    .tab, .pill {
+      padding: 7px 12px; border-radius: 999px;
+      background: var(--panel); border: 1px solid var(--border);
+      color: var(--muted); font-size: 13px;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .tab.active, .pill.active {
+      background: linear-gradient(135deg, #ff5d8f, #ff9ebb);
+      color: #240410; border-color: transparent; font-weight: 700;
+    }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
     .card {
       display: flex; flex-direction: column; border-radius: 14px; overflow: hidden;
       background: var(--card); border: 1.5px solid var(--border); transition: 0.16s ease;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     }
     .card.done {
-      opacity: 0.68;
+      opacity: 0.72;
       border-color: var(--done);
       box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.28), 0 8px 22px rgba(34, 197, 94, 0.12);
     }
 
-    .poster-box { position: relative; width: 100%; background: #0c1018; overflow: hidden; }
+    .poster-box { position: relative; width: 100%; background: #14050c; overflow: hidden; }
     .poster-box.media { aspect-ratio: 2 / 3; max-height: 270px; }
     .poster-box.shop { aspect-ratio: 4 / 3; max-height: 170px; }
     .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .badge {
       position: absolute; top: 7px; left: 7px; padding: 2px 8px; border-radius: 999px;
-      font-size: 11px; font-weight: 600; background: rgba(11, 14, 20, 0.85); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 600; background: rgba(20, 4, 12, 0.85); border: 1px solid var(--border);
     }
     .badge.watching { background: rgba(245, 158, 11, 0.95); color: #111; border: none; }
     .badge.done-b { background: rgba(34, 197, 94, 0.92); color: #052e16; border: none; }
@@ -74,27 +102,33 @@
     .body { padding: 10px 11px 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
     .title { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.25; }
     .meta { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+    .author-tag { font-size: 11px; color: #ffb3c6; }
     .our-ratings { font-size: 11.5px; color: #fde68a; display: flex; flex-wrap: wrap; gap: 6px; }
     .desc {
-      margin: 0; font-size: 12px; line-height: 1.38; color: #cbd5e1;
+      margin: 0; font-size: 12px; line-height: 1.38; color: #f6dbe4;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     }
 
     .actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: auto; padding-top: 4px; }
     .actions button, .actions a {
       font-size: 11.5px; padding: 5px 7px; border-radius: 8px; text-decoration: none;
-      border: 1px solid var(--border); background: #0f1522; color: var(--text);
+      border: 1px solid var(--border); background: rgba(18, 4, 11, 0.75); color: var(--text);
     }
-    .empty { text-align: center; padding: 48px 16px; color: var(--muted); }
+    .empty {
+      text-align: center; padding: 48px 16px; color: var(--muted);
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      backdrop-filter: blur(10px);
+    }
 
     .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.76);
+      position: fixed; inset: 0; background: rgba(12, 2, 7, 0.78);
+      backdrop-filter: blur(6px);
       display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
     }
     .modal-backdrop.open { display: flex; }
     .modal-box {
       max-width: 600px; width: 100%; max-height: 88vh; overflow: auto;
-      border: 1px solid var(--border); border-radius: 16px; background: #121826; padding: 18px;
+      border: 1px solid var(--border); border-radius: 16px; background: rgba(30, 8, 18, 0.94); padding: 18px;
     }
     .modal-top { display: flex; gap: 14px; margin-bottom: 12px; }
     .modal-top img { width: 110px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 10px; flex-shrink: 0; }
@@ -106,10 +140,10 @@
 
     .review-card {
       margin-top: 10px; padding: 10px 12px; border-radius: 12px;
-      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
     }
     .stars { display: inline-flex; gap: 4px; margin: 6px 0; }
-    .star-btn { padding: 2px 6px; font-size: 17px; background: transparent; border: none; color: #475569; }
+    .star-btn { padding: 2px 6px; font-size: 17px; background: transparent; border: none; color: #6b4c59; }
     .star-btn.on { color: #fbbf24; }
     textarea { width: 100%; min-height: 62px; resize: vertical; }
     .add-reviewer { display: flex; gap: 8px; margin-top: 10px; }
@@ -123,6 +157,8 @@
   </style>
 </head>
 <body>
+  <canvas id="global-love-bg" aria-hidden="true"></canvas>
+
   <div class="wrap">
     <header>
       <h1>Наш Уголок</h1>
@@ -138,11 +174,19 @@
       </div>
     </header>
 
-    <div class="tabs" id="tabs">
-      <button class="tab active" data-cat="movies">Кино / Сериалы / Аниме</button>
-      <button class="tab" data-cat="places">Куда сходить / Досуг</button>
-      <button class="tab" data-cat="wishlist">Вишлист / Подарки</button>
-      <button class="tab" data-cat="ideas">Идеи и мысли</button>
+    <div class="toolbar">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-cat="movies">Кино / Сериалы / Аниме</button>
+        <button class="tab" data-cat="places">Куда сходить / Досуг</button>
+        <button class="tab" data-cat="wishlist">Вишлист / Подарки</button>
+        <button class="tab" data-cat="ideas">Идеи и мысли</button>
+      </div>
+
+      <div class="author-pills" id="authorFilter">
+        <button type="button" class="pill active" data-author="all">Все</button>
+        <button type="button" class="pill" data-author="mine">Моё</button>
+        <button type="button" class="pill" data-author="hers">Её</button>
+      </div>
     </div>
 
     <div class="grid" id="grid"></div>
@@ -159,7 +203,7 @@
           <div id="mMeta" class="meta"></div>
         </div>
       </div>
-      <p id="mOverview" style="line-height:1.5; color:#dce4f0; white-space:pre-line; font-size:13.5px;"></p>
+      <p id="mOverview" style="line-height:1.5; color:#f6dbe4; white-space:pre-line; font-size:13.5px;"></p>
       <div style="display:flex; justify-content:flex-end; margin-top:12px;">
         <button type="button" id="mClose" class="primary">Закрыть</button>
       </div>
@@ -192,7 +236,7 @@
       <div class="meta" style="margin-bottom:10px;">Оценки и комменты подтягиваются из профилей бота (или можно добавить имя вручную)</div>
       <div id="revList"></div>
       <div class="add-reviewer">
-        <input id="newReviewerName" placeholder="Добавить своё имя (если ещё не задано в боте)..." />
+        <input id="newReviewerName" placeholder="Введите имя..." />
         <button type="button" id="addReviewerBtn">Добавить</button>
       </div>
       <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
@@ -210,6 +254,7 @@
     let items = [];
     let profiles = [];
     let currentCat = "movies";
+    let currentAuthorFilter = "all";
     let activeItem = null;
     let draftReviews = {};
     let extraAuthors = [];
@@ -223,6 +268,45 @@
     function parseProgress(text) {
       const m = String(text || "").match(/С(\d+)\s*Э(\d+)/i);
       return m ? { s: Number(m[1]), ep: Number(m[2]) } : { s: 1, ep: 0 };
+    }
+
+    function getAuthorBuckets() {
+      const savedName = (localStorage.getItem("our_corner_display_name") || "").trim().toLowerCase();
+      const namesFromProfiles = profiles.map((p) => (p.display_name || "").trim()).filter(Boolean);
+      const uniqueNames = Array.from(new Set(namesFromProfiles));
+
+      const mineNames = new Set();
+      const herNames = new Set();
+
+      if (savedName) mineNames.add(savedName);
+      for (const n of uniqueNames) {
+        const nl = n.toLowerCase();
+        if (savedName && nl === savedName) {
+          mineNames.add(nl);
+        } else if (mineNames.size === 0) {
+          mineNames.add(nl);
+        } else {
+          herNames.add(nl);
+        }
+      }
+      return { mineNames, herNames };
+    }
+
+    function matchesAuthorFilter(it) {
+      if (currentAuthorFilter === "all") return true;
+      const author = (it.added_by || "").trim().toLowerCase();
+      if (!author) return false;
+      const { mineNames, herNames } = getAuthorBuckets();
+
+      if (currentAuthorFilter === "mine") {
+        if (mineNames.has(author)) return true;
+        return author.includes("саш") || author.includes("alex") || author.includes("sasha");
+      }
+      if (currentAuthorFilter === "hers") {
+        if (herNames.has(author)) return true;
+        return !mineNames.has(author);
+      }
+      return true;
     }
 
     async function loadProfiles() {
@@ -264,11 +348,12 @@
 
       const filtered = items.filter((it) => {
         if (it.category !== currentCat) return false;
+        if (!matchesAuthorFilter(it)) return false;
         if (status === "watching" && !it.is_watching) return false;
         if (status === "active" && it.is_done) return false;
         if (status === "done" && !it.is_done) return false;
         if (q) {
-          const hay = `${it.title || ""} ${it.notes || ""} ${it.overview || ""}`.toLowerCase();
+          const hay = `${it.title || ""} ${it.notes || ""} ${it.overview || ""} ${it.added_by || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -312,6 +397,7 @@
           ` : ""}
           <div class="body">
             <h3 class="title">${escapeHtml(it.title)}</h3>
+            ${it.added_by ? `<div class="author-tag">Добавил: ${escapeHtml(it.added_by)}</div>` : ""}
             <div class="meta">${escapeHtml(metaParts.join(" · "))}</div>
             ${revBadges.length ? `<div class="our-ratings">${escapeHtml(revBadges.join(" · "))}</div>` : ""}
             ${textBlock ? `<p class="desc">${escapeHtml(textBlock)}</p>` : ""}
@@ -437,6 +523,7 @@
     window.setDisplayNameFromWelcome = (name) => {
       const inp = document.getElementById("newReviewerName");
       if (inp && name) inp.value = name;
+      render();
     };
 
     document.getElementById("addReviewerBtn").addEventListener("click", () => {
@@ -491,7 +578,7 @@
 
       if (act === "open") {
         document.getElementById("mTitle").textContent = it.title || "";
-        document.getElementById("mMeta").textContent = [typeLabel(it.media_type), it.year, it.rating && `★ ${it.rating}`, it.runtime_info].filter(Boolean).join(" · ");
+        document.getElementById("mMeta").textContent = [typeLabel(it.media_type), it.year, it.rating && `★ ${it.rating}`, it.runtime_info, it.added_by && `От: ${it.added_by}`].filter(Boolean).join(" · ");
         document.getElementById("mOverview").textContent = it.overview || it.notes || "Описание пока не добавлено.";
         const img = document.getElementById("mImg");
         if (it.image_url) { img.src = it.image_url; img.hidden = false; } else { img.hidden = true; }
@@ -527,13 +614,100 @@
       currentCat = tab.dataset.cat;
       render();
     });
+    document.getElementById("authorFilter").addEventListener("click", (e) => {
+      const pill = e.target.closest(".pill");
+      if (!pill) return;
+      document.querySelectorAll("#authorFilter .pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      currentAuthorFilter = pill.dataset.author;
+      render();
+    });
+
+    // --- Глобальный фон сердечек и боке ---
+    (() => {
+      const canvas = document.getElementById("global-love-bg");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(innerWidth * dpr);
+        canvas.height = Math.floor(innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      addEventListener("resize", resize);
+
+      const hearts = Array.from({ length: 34 }, () => ({
+        x: Math.random() * innerWidth,
+        y: Math.random() * innerHeight,
+        size: 8 + Math.random() * 22,
+        speedY: 0.22 + Math.random() * 0.55,
+        drift: (Math.random() - 0.5) * 0.35,
+        alpha: 0.14 + Math.random() * 0.42,
+        phase: Math.random() * Math.PI * 2,
+      }));
+
+      const sparks = Array.from({ length: 65 }, () => ({
+        x: Math.random() * innerWidth,
+        y: Math.random() * innerHeight,
+        r: 0.8 + Math.random() * 2.2,
+        speedY: 0.14 + Math.random() * 0.42,
+        alpha: 0.18 + Math.random() * 0.55,
+      }));
+
+      function drawHeart(x, y, size, alpha) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.globalAlpha = alpha;
+        const s = size / 16;
+        ctx.scale(s, s);
+        ctx.beginPath();
+        ctx.moveTo(0, 5);
+        ctx.bezierCurveTo(-9, -4, -16, 4, 0, 16);
+        ctx.bezierCurveTo(16, 4, 9, -4, 0, 5);
+        ctx.fillStyle = "rgba(255, 110, 145, 0.55)";
+        ctx.strokeStyle = "rgba(255, 210, 222, 0.85)";
+        ctx.lineWidth = 1.4;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function render(t) {
+        const grad = ctx.createLinearGradient(0, 0, innerWidth, innerHeight);
+        grad.addColorStop(0, "#4b0d38");
+        grad.addColorStop(0.5, "#7d1128");
+        grad.addColorStop(1, "#3b050c");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, innerWidth, innerHeight);
+
+        for (const sp of sparks) {
+          sp.y -= sp.speedY;
+          if (sp.y < -10) { sp.y = innerHeight + 10; sp.x = Math.random() * innerWidth; }
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 225, 235, ${sp.alpha * (0.6 + 0.4 * Math.sin(t * 0.003 + sp.x))})`;
+          ctx.fill();
+        }
+
+        for (const hr of hearts) {
+          hr.y -= hr.speedY;
+          hr.x += hr.drift + Math.sin(t * 0.0012 + hr.phase) * 0.25;
+          if (hr.y < -40) { hr.y = innerHeight + 40; hr.x = Math.random() * innerWidth; }
+          drawHeart(hr.x, hr.y, hr.size, hr.alpha);
+        }
+
+        requestAnimationFrame(render);
+      }
+      requestAnimationFrame(render);
+    })();
 
     loadItems();
   </script>
 
   <!-- Приветственный экран (первый вход) -->
   <div id="love-welcome" class="love-welcome" aria-modal="true" role="dialog">
-    <canvas id="love-bg-canvas" aria-hidden="true"></canvas>
     <div class="love-backdrop"></div>
 
     <div class="love-card">
@@ -543,7 +717,7 @@
 
       <label class="love-input-wrap">
         <span>Как тебя подписать (необязательно)</span>
-        <input id="love-name-input" type="text" maxlength="40" placeholder="Например, Алёна" autocomplete="nickname" />
+        <input id="love-name-input" type="text" maxlength="40" placeholder="Введите имя" autocomplete="nickname" />
       </label>
 
       <div class="love-actions" id="love-actions">
@@ -568,19 +742,12 @@
       visibility: hidden;
       pointer-events: none;
     }
-    #love-bg-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
     .love-backdrop {
       position: absolute;
       inset: 0;
       background: radial-gradient(circle at 50% 45%, rgba(45, 6, 18, 0.25), rgba(20, 3, 10, 0.65));
-      backdrop-filter: blur(9px);
-      -webkit-backdrop-filter: blur(9px);
+      backdrop-filter: blur(11px);
+      -webkit-backdrop-filter: blur(11px);
     }
     .love-card {
       position: relative;
@@ -674,12 +841,17 @@
       position: fixed;
       pointer-events: none;
       z-index: 10000;
-      font-size: 22px;
-      animation: burstUp 1.1s ease-out forwards;
+      animation: burstUp var(--dur, 1.4s) cubic-bezier(0.16, 0.85, 0.35, 1) forwards;
     }
     @keyframes burstUp {
-      0% { transform: translate(-50%, -50%) scale(0.6); opacity: 1; }
-      100% { transform: translate(calc(-50% + var(--dx)), calc(-50% - 120px)) scale(1.4); opacity: 0; }
+      0% {
+        transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(var(--scale, 1.5)) rotate(var(--rot, 25deg));
+        opacity: 0;
+      }
     }
   </style>
 
@@ -695,83 +867,6 @@
       overlay.remove();
       return;
     }
-
-    const canvas = document.getElementById("love-bg-canvas");
-    const ctx = canvas.getContext("2d");
-    let rafId = 0;
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(innerWidth * dpr);
-      canvas.height = Math.floor(innerHeight * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    addEventListener("resize", resize);
-
-    const hearts = Array.from({ length: 34 }, () => ({
-      x: Math.random() * innerWidth,
-      y: Math.random() * innerHeight,
-      size: 8 + Math.random() * 22,
-      speedY: 0.25 + Math.random() * 0.65,
-      drift: (Math.random() - 0.5) * 0.4,
-      alpha: 0.14 + Math.random() * 0.45,
-      phase: Math.random() * Math.PI * 2,
-    }));
-
-    const sparks = Array.from({ length: 65 }, () => ({
-      x: Math.random() * innerWidth,
-      y: Math.random() * innerHeight,
-      r: 0.8 + Math.random() * 2.2,
-      speedY: 0.15 + Math.random() * 0.45,
-      alpha: 0.2 + Math.random() * 0.6,
-    }));
-
-    function drawHeart(x, y, size, alpha) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.globalAlpha = alpha;
-      const s = size / 16;
-      ctx.scale(s, s);
-      ctx.beginPath();
-      ctx.moveTo(0, 5);
-      ctx.bezierCurveTo(-9, -4, -16, 4, 0, 16);
-      ctx.bezierCurveTo(16, 4, 9, -4, 0, 5);
-      ctx.fillStyle = "rgba(255, 130, 155, 0.55)";
-      ctx.strokeStyle = "rgba(255, 210, 222, 0.85)";
-      ctx.lineWidth = 1.4;
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    function render(t) {
-      const grad = ctx.createLinearGradient(0, 0, innerWidth, innerHeight);
-      grad.addColorStop(0, "#4b0d38");
-      grad.addColorStop(0.5, "#7d1128");
-      grad.addColorStop(1, "#3b050c");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, innerWidth, innerHeight);
-
-      for (const sp of sparks) {
-        sp.y -= sp.speedY;
-        if (sp.y < -10) { sp.y = innerHeight + 10; sp.x = Math.random() * innerWidth; }
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 225, 235, ${sp.alpha * (0.6 + 0.4 * Math.sin(t * 0.003 + sp.x))})`;
-        ctx.fill();
-      }
-
-      for (const hr of hearts) {
-        hr.y -= hr.speedY;
-        hr.x += hr.drift + Math.sin(t * 0.0012 + hr.phase) * 0.25;
-        if (hr.y < -40) { hr.y = innerHeight + 40; hr.x = Math.random() * innerWidth; }
-        drawHeart(hr.x, hr.y, hr.size, hr.alpha);
-      }
-
-      rafId = requestAnimationFrame(render);
-    }
-    rafId = requestAnimationFrame(render);
 
     const noBtn = document.getElementById("love-no-btn");
     const yesBtn = document.getElementById("love-yes-btn");
@@ -820,6 +915,30 @@
       noBtn.addEventListener(ev, dodgeNo, { passive: false });
     });
 
+    function spawnRedHeartsBurst(cx, cy) {
+      const glyphs = ["❤️", "♥️", "❣️", "💘", "🌹"];
+      const total = 65;
+      for (let i = 0; i < total; i++) {
+        const hEl = document.createElement("div");
+        hEl.className = "burst-heart";
+        hEl.textContent = glyphs[i % glyphs.length];
+        const angle = (Math.PI * 2 * i) / total + (Math.random() - 0.5) * 0.4;
+        const dist = 120 + Math.random() * 340;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist - 140;
+        hEl.style.left = `${cx + (Math.random() - 0.5) * 40}px`;
+        hEl.style.top = `${cy + (Math.random() - 0.5) * 24}px`;
+        hEl.style.fontSize = `${18 + Math.random() * 24}px`;
+        hEl.style.setProperty("--dx", `${dx}px`);
+        hEl.style.setProperty("--dy", `${dy}px`);
+        hEl.style.setProperty("--scale", `${1.1 + Math.random() * 1.1}`);
+        hEl.style.setProperty("--rot", `${(Math.random() - 0.5) * 90}deg`);
+        hEl.style.setProperty("--dur", `${1.1 + Math.random() * 0.9}s`);
+        document.body.appendChild(hEl);
+        setTimeout(() => hEl.remove(), 2100);
+      }
+    }
+
     function acceptLove() {
       const name = nameInput.value.trim().slice(0, 40);
       if (name) {
@@ -831,19 +950,9 @@
       localStorage.setItem(STORAGE_KEY, "1");
 
       const rect = yesBtn.getBoundingClientRect();
-      for (let i = 0; i < 18; i++) {
-        const hEl = document.createElement("div");
-        hEl.className = "burst-heart";
-        hEl.textContent = i % 2 === 0 ? "❤️" : "🥰";
-        hEl.style.left = `${rect.left + rect.width / 2}px`;
-        hEl.style.top = `${rect.top + rect.height / 2}px`;
-        hEl.style.setProperty("--dx", `${(Math.random() - 0.5) * 220}px`);
-        document.body.appendChild(hEl);
-        setTimeout(() => hEl.remove(), 1150);
-      }
+      spawnRedHeartsBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
 
       overlay.classList.add("is-hidden");
-      cancelAnimationFrame(rafId);
       setTimeout(() => overlay.remove(), 500);
     }
 
